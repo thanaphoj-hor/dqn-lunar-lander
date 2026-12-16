@@ -360,7 +360,7 @@ stateDiagram-v2
 
 Ground mode needs a separate reset path to center the assembled lander at x = 0 with both legs supported, consistent contacts, and a fresh shaping reference. Suppress sleep-only completion and its landing payout before launch. Preserve crash, exit, and time-limit handling from every state. A qualifying step has both legs clear and a height gain of at least 0.10 over reset. Once airborne, keep landing checks active through descent. Compare with the preserved baseline using the same official cases.
 
-## 8. Implementation order and open decisions
+## 8. Implementation order and baseline settings
 
 | Milestone | Evidence before proceeding |
 |---|---|
@@ -370,4 +370,4 @@ Ground mode needs a separate reset path to center the assembled lander at x = 0 
 | Frozen evaluation | Separate validation seeds, 20 verified rows, and repeatable schedule |
 | Presentation | Verified plots, five playable clips, and source-linked results |
 
-The following numerical settings remain open for configuration and pilot runs. Choose the learning rate, discount, replay capacity, batch size, warm-up, exploration and target update schedules, clipping and warning thresholds, validation size and cadence, time budget, stopping patience, and demo attempt cap before the corresponding full runs. See the [development](../ai-workflow/development-workflow.md) and [testing](../ai-workflow/testing-workflow.md) workflows for acceptance checks.
+Use the [19 approved baseline settings](hyperparameters.md) for the initial pilot and record any subsequent changes per run. See the [development](../ai-workflow/development-workflow.md) and [testing](../ai-workflow/testing-workflow.md) workflows for acceptance checks.

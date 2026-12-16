@@ -29,7 +29,7 @@ Approved design, pending implementation. Prioritize the airborne baseline. Reser
 - Measure elapsed time and throughput over the first 100 episodes. Automatically report progress, estimated time remaining, and remaining budget. Update estimates as episode lengths change.
 - Save numbered checkpoints every 50 episodes. Maintain `latest.pt` for recovery and `best.pt` for the best model under a predefined validation metric using seeds disjoint from the official evaluation. Keep the final 20 evaluation episodes separate from checkpoint selection.
 - At episode boundaries, save online and target weights, optimizer, replay buffer, exploration schedule, episode and step counters, random generator states, configuration, feature metadata, elapsed training time, and best-score and early-stopping state.
-- On early stopping or time-budget exhaustion, save the latest state and record the reason. Resume with the remaining budget. Choose the time budget, selection metric, and early-stopping criteria during hyperparameter review.
+- On early stopping or time-budget exhaustion, save the latest state and record the reason. Resume with the remaining budget. Apply [HYP-12 through HYP-16](../documents/hyperparameters.md) and the ARC-12 selection rule.
 
 ## R03 reward diagnostics
 
@@ -39,7 +39,7 @@ Starting at episode 100, use the trailing 100 episodes for REP-02 rates and diag
 - Mean absolute horizontal distance from the assigned center at the final observation, before reset. Include all episodes and label this as final distance.
 - Absolute difference between left and right target success rates, in percentage points. Show both assignment counts. If either side is missing, report N/A and skip the bias warning.
 
-Check for stalled target success, persistent gaps, and side bias. Define alert thresholds, minimum samples, and patience during hyperparameter review. Emit a warning and save a report with run ID, episode range, trigger, measured values, and suggested checks of target observations, trajectories, and bonus delivery. A warning alone must not change rewards or stop training. Keep REW-01-C separate.
+Check for stalled target success, persistent gaps, and side bias. Apply the moderate HYP-18 thresholds. Emit a warning and save a report with run ID, episode range, trigger, measured values, and suggested checks of target observations, trajectories, and bonus delivery. A warning alone must not change rewards or stop training. Keep REW-01-C separate.
 
 ## R04 landing evaluator
 
@@ -59,7 +59,7 @@ Check Q-values, Bellman targets, loss, and gradients for NaN or infinity before 
 
 Aggregate update metrics once per episode in TensorBoard under `Training/`: Loss, Learning_Rate, Epsilon, Gradient_Norm, Mean_Q_Value, Max_Q_Value, and mean absolute TD_Error. Track Q-value distribution with percentile summaries. Mark unavailable metrics during replay warm-up.
 
-For non-finite values or warning triggers, automatically record the run ID, seed, episode, update index, affected metric, recent values, and checkpoint reference. Set the clipping limit and warning thresholds during hyperparameter review.
+For non-finite values or warning triggers, automatically record the run ID, seed, episode, update index, affected metric, recent values, and checkpoint reference. Use HYP-08 for global norm clipping and HYP-18 for diagnostic warnings.
 
 ## R08 run manifest
 

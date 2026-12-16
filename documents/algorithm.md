@@ -62,7 +62,7 @@ For the presentation, show reward and target success together. A safe landing on
 
 ## 10. Hyperparameters
 
-Record the following before training. Values are pending.
+Use the [approved baseline settings](hyperparameters.md) and record the effective values for each run.
 
 | Setting | What it controls |
 |---|---|

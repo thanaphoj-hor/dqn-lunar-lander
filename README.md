@@ -14,6 +14,7 @@ Can a lander follow a randomly assigned target while landing safely? This solo D
 | [requirement.md](documents/requirement.md) | Requirements, decisions, and future experiments |
 | [conflict.md](documents/conflict.md) | Design decisions and scoring rules |
 | [risk_assetment.md](documents/risk_assetment.md) | Project risks and mitigation plans |
+| [hyperparameters.md](documents/hyperparameters.md) | 19 approved baseline settings and stopping rules |
 | [algorithm.md](documents/algorithm.md) | DQN study guide and training logic |
 | [presentation.md](documents/presentation.md) | Presentation outline and optional technical notes |
 | [smoke_test.py](smoke_test.py) | Base environment and dependency checks |

@@ -29,7 +29,7 @@ Update the [presentation](../documents/presentation.md) and [README](../README.m
 
 1. Record the 20 scheduled trials under `videos/evaluation/`. Verify each MP4 decodes through the final frame at 1280 × 720 and native frame rate. Match the result and assigned side to the episode record. Count only distinct successful episodes with valid clips.
 2. Automatically check for at least two left successes, two right successes, and five total. If needed, record demos under `videos/extra/` with separate IDs, the same frozen checkpoint, and ε = 0. Target the missing side first. Either side may fill the fifth slot.
-3. Stop when the quota is met or the configured extra-attempt limit is reached. Count failures and invalid recordings toward the limit. Choose the limit during configuration review. Never add demos to the 20 evaluation results.
+3. Stop when the quota is met or the configured extra-attempt limit is reached. Count failures and invalid recordings toward the limit. The [HYP-19 baseline](../documents/hyperparameters.md) permits at most 25 additional attempts in total. Never add demos to the 20 evaluation results.
 4. Copy the selected clips into `videos/selected/`. Preserve originals and unused successes as backups. Write `videos/metadata.csv` with source, episode or demo ID, seed, checkpoint, side, outcome, path, validation result, and selection status.
 5. Automatically generate `videos/recording_summary.json` with counts by side and source, extra attempts, rejected files, selected IDs, and any shortfall. Verify overlays and playback before presenting.
 
