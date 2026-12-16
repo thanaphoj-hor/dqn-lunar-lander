@@ -35,4 +35,4 @@ These are pre-training judgments, not measured failure probabilities. Likelihood
 
 ## Evidence behind the ratings
 
-The local Gymnasium 1.4.0 implementation was inspected in `gymnasium/envs/box2d/lunar_lander.py` during this review. Terrain creation, distance shaping, and termination logic motivate R01, R03, and R04. PyYAML and Pydantic passed a sample configuration check. Validation of the six project files remains pending. The existing smoke test exercises only the unmodified environment. No trained-policy performance is assumed.
+The local Gymnasium 1.4.0 implementation was inspected in `gymnasium/envs/box2d/lunar_lander.py` during this review. Terrain creation, distance shaping, and termination logic motivate R01, R03, and R04. PyYAML and Pydantic passed a sample configuration check. All six configuration files and snapshot restoration passed clean-environment tests. Run manifest and training reproducibility checks remain pending. The existing smoke test exercises only the unmodified environment. No trained-policy performance is assumed.

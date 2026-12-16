@@ -1,0 +1,6 @@
+# Official trials only. Use a separate named seed stream for validation.
+episodes: 20
+left_episodes: 10
+right_episodes: 10
+epsilon: 0.0
+schedule_file: evaluation_schedule.csv

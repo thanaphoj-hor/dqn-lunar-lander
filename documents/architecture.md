@@ -6,7 +6,7 @@
 
 The central question is whether the policy follows the assigned target. One immutable target drives each episode. One landing decision supplies the reward, metrics, and video. The final 20 evaluation episodes stay separate from checkpoint selection and supplemental demonstrations.
 
-The repository currently provides a base-environment smoke test. The modules, interfaces, and artifact paths below describe the planned implementation. The proposed baseline runs locally in one Python process per task. Training and evaluation exchange files through a run directory.
+The repository provides a base-environment smoke test and a validated configuration package. The modules, interfaces, and artifact paths below describe the planned implementation. The proposed baseline runs locally in one Python process per task. Training and evaluation exchange files through a run directory.
 
 ## Decision register
 
@@ -34,7 +34,7 @@ Use the [repository layout](#2-repository-layout) below. Separate monitoring, re
 
 ### ARC-03 · Configuration manager
 
-**Approved C · Implementation pending** · DEV-08, C11, R08
+**Approved C · Configuration module implemented, training integration pending** · DEV-08, C11, R08
 
 Training, validation, evaluation, and resume use the same `ConfigManager` in `src/dqn_lunar_lander/config/`. The CLI supplies paths and passes validated settings to components. Individual wrappers and agents do not reopen YAML files.
 
@@ -147,7 +147,7 @@ Use pytest fixtures and injected substitutes for isolated unit tests. Run integr
 
 ### ARC-20 · CLI and execution flow
 
-The development task runner is available now. Run `uv run poe check` for lint, unit tests, and smoke checks. Each task writes a separate timestamped file under `logs/` and preserves the child process exit code. Keep these task logs separate from experiment data.
+The development task runner is available now. Run `uv run poe check` for lint, configuration validation, tests, and smoke checks. Each task writes a separate timestamped file under `logs/` and preserves the child process exit code. Keep these task logs separate from experiment data.
 
 For the planned application CLI, use Python argparse with one module entry point, `python -m dqn_lunar_lander`, delegating to the cli package. Planned subcommands are `check`, `train`, `resume`, `evaluate`, `record`, and `report`. Validation belongs to training. Evaluation records the official clips, while record fills demo shortfalls only. Return a nonzero exit code on failed checks. These commands are design targets and are not yet runnable.
 

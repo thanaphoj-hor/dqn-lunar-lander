@@ -1,0 +1,20 @@
+master_seed: 42
+max_episodes: 1000
+max_minutes: 90  # Includes validation and previous elapsed time on resume.
+epsilon_schedule: linear
+epsilon_start: 1.0
+epsilon_end: 0.05
+epsilon_decay_steps: 100000  # Starts after replay warm-up.
+validation_episodes: 20
+validate_every_episodes: 50
+patience_checks: 10  # Start counting after exploration decay.
+min_improvement_successes: 1
+checkpoint_every_episodes: 50
+benchmark_episodes: 100
+rolling_window: 100
+warnings:
+  window_episodes: 100
+  safe_target_gap_pp: 30
+  side_gap_pp: 25
+  consecutive_windows: 3
+  min_assignments_per_side: 20

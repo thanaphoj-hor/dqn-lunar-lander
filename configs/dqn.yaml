@@ -1,0 +1,16 @@
+algorithm: dqn
+input_dim: 9
+hidden_layers: [128, 128]
+output_dim: 4
+activation: relu
+optimizer: adam
+loss: smooth_l1
+loss_beta: 1.0
+learning_rate: 0.0005
+gamma: 0.99
+replay_capacity: 100000
+batch_size: 64
+warmup_steps: 5000
+update_every_steps: 4
+target_copy_every_updates: 500
+max_grad_norm: 10.0

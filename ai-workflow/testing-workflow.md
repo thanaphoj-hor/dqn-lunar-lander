@@ -23,7 +23,7 @@ The smoke test checks the original eight inputs, four actions, a PyTorch layer, 
 | Integration | Run a short seeded training cycle. Restore the model and exercise the reporting pipeline with known outcomes. Keep test data separate from reported trials. |
 | Artifacts | Inspect PNG resolution, PDF output, 720p MP4 playback, aspect ratio, native frame rate, markers, and final status. |
 
-Use `uv run poe lint`, `uv run poe test`, or `uv run poe smoke` for individual tasks. Check the timestamped task files in `logs/` for output and exit codes. The current pytest suite checks task logging. For coverage run the following command.
+Use `uv run poe lint`, `uv run poe test`, or `uv run poe smoke` for individual tasks. Check the timestamped task files in `logs/` for output and exit codes. The current pytest suite checks task logging, YAML schemas, cross-file constraints, CLI errors, and snapshot restoration. Run `uv run poe config` for configuration validation alone. For coverage run the following command.
 
 ```sh
 uv run poe test --cov --cov-report=term-missing

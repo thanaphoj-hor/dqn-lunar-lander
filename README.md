@@ -4,7 +4,7 @@
 
 Can a lander follow a randomly assigned target while landing safely? This solo DRL course project will train a standard DQN agent to land in either the left or right zone.
 
-**Current status** — The base environment smoke test runs. The two-zone wrappers, training, evaluation, and presentation video pipeline are planned. No trained model or results are available yet.
+**Current status** — Configuration validation, snapshot restoration, and the base smoke test are available. The two-zone wrappers, training, evaluation, and presentation video pipeline are planned. No trained model or results are available yet.
 
 ## Project structure
 
@@ -44,11 +44,12 @@ uv run poe check
 |---|---|
 | `uv run poe --help` | List available tasks |
 | `uv run poe lint` | Check Python code with Ruff |
+| `uv run poe config` | Validate all six configuration files |
 | `uv run poe test` | Run pytest under tests/ |
 | `uv run poe smoke` | Check the original Gymnasium environment |
-| `uv run poe check` | Run lint, test, and smoke in order, stopping at the first failure |
+| `uv run poe check` | Run lint, config, test, and smoke in order, stopping at the first failure |
 
-Each executed subtask prints its log path and mirrors stdout and stderr to `logs/<task>-<UTC timestamp>.log`. Files include the exit code on completion and are ignored by Git. A successful check creates three separate log files. Install the dev group with the default `uv sync --locked` to use Poe.
+Each executed subtask prints its log path and mirrors stdout and stderr to `logs/<task>-<UTC timestamp>.log`. Files include the exit code on completion and are ignored by Git. A successful check creates four separate log files. Install the dev group with the default `uv sync --locked` to use Poe.
 
 The smoke test checks the original eight observations, four actions, a PyTorch layer, and temporary MP4 and PNG exports. It deletes the sample files on exit. A passing run prints `OK: LunarLander-v3, 4 actions, PyTorch, MP4 and PNG`.
 
@@ -69,18 +70,29 @@ Append `target_x` at index 8 to form a nine-element float32 observation. Use two
 
 ## Configuration guide
 
-The planned `configs/` directory will contain six YAML files.
+Run `uv run poe config` from the repository root. The six files implement the [approved baseline](documents/hyperparameters.md) with a limit of 1,000 episodes or 90 minutes including validation, whichever comes first.
 
 | File | Settings |
 |---|---|
-| environment.yaml | Zones, starting mode, and landing thresholds |
-| reward.yaml | Landing bonus and penalty |
-| dqn.yaml | Network and learning settings |
-| training.yaml | Training budget, exploration, and seeds |
-| evaluation.yaml | Evaluation seed and target schedule |
-| video.yaml | Output resolution and overlays |
+| [environment.yaml](configs/environment.yaml) | Zones, starting mode, and landing thresholds |
+| [reward.yaml](configs/reward.yaml) | Landing bonus and penalty |
+| [dqn.yaml](configs/dqn.yaml) | Network and learning settings |
+| [training.yaml](configs/training.yaml) | Training budget, exploration, and seeds |
+| [evaluation.yaml](configs/evaluation.yaml) | Official 10 + 10 split, greedy policy, and schedule filename |
+| [video.yaml](configs/video.yaml) | Output resolution and overlays |
 
-Use PyYAML for safe loading and Pydantic to validate types and parameter ranges before training or evaluation. Save effective settings under `experiments/<run_id>/configs/` before training. Keep checkpoints, logs, plots, and videos in sibling directories. Reuse the saved environment and reward settings for evaluation.
+The loader uses PyYAML SafeLoader with duplicate-key detection. Pydantic rejects unknown settings, invalid ranges, and incompatible dimensions. Training and evaluation settings share one snapshot. Use the training exploration schedule during training and the saved zero epsilon for evaluation. The master seed generates separate named streams for validation and official evaluation.
+
+```python
+from dqn_lunar_lander.config import ConfigManager
+
+config = ConfigManager.load("configs")
+seeds = config.training.seed_map()
+ConfigManager.save_snapshot(config, "experiments/run_001")
+restored = ConfigManager.restore("experiments/run_001", requested=config)
+```
+
+Use a fresh run directory for each snapshot. To compare a candidate configuration with a saved run, use `uv run poe config --config-dir configs --snapshot experiments/run_001`. This verifies the SHA-256 list before loading saved values. To restore the snapshot independently of current defaults, omit the Python API's `requested` argument.
 
 ## Training instructions
 

@@ -24,13 +24,18 @@ dev = [
 ]
 
 [tool.poe.tasks]
+config = { cmd = "python scripts/run_logged.py config -m dqn_lunar_lander.config", help = "Validate the six YAML configuration files" }
 lint = { cmd = "python scripts/run_logged.py lint -m ruff check .", help = "Check Python code with Ruff" }
 test = { cmd = "python scripts/run_logged.py test -m pytest tests", help = "Run the automated test suite" }
 smoke = { cmd = "python scripts/run_logged.py smoke smoke_test.py", help = "Check LunarLander, PyTorch, PNG and MP4 output" }
-check = { sequence = ["lint", "test", "smoke"], help = "Run lint, tests and the smoke check in order" }
+check = { sequence = ["lint", "config", "test", "smoke"], help = "Run lint, configuration validation, tests and the smoke check in order" }
 
 [tool.coverage.run]
 patch = ["subprocess"]
 
 [tool.coverage.report]
 omit = ["tests/*"]
+
+[build-system]
+requires = ["uv_build>=0.13.8,<0.14"]
+build-backend = "uv_build"

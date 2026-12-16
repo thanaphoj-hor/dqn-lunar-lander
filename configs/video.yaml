@@ -1,0 +1,11 @@
+codec: h264
+container: mp4
+width: 1280
+height: 720
+fps: native
+preserve_aspect_ratio: true
+overlay: presentation
+required_clips: 5
+min_left: 2
+min_right: 2
+max_extra_attempts: 25
