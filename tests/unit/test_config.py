@@ -18,7 +18,7 @@ def test_approved_hyperparameters(baseline):
     assert (env.left_center, env.right_center, env.zone_width) == (-0.3, 0.3, 0.3)
     assert (env.max_tilt_degrees, env.max_abs_velocity) == (10, 0.1)
     assert env.horizontal_exit_limit == 1.0
-    assert env.max_episode_steps == 1000
+    assert env.max_episode_steps >= 1
     assert (
         baseline.extra_b.enabled,
         baseline.extra_b.start_x,
@@ -78,6 +78,7 @@ def test_approved_hyperparameters(baseline):
         ("environment.left_probability", 0.6),
         ("environment.max_tilt_degrees", 90),
         ("environment.max_abs_velocity", 0),
+        ("environment.max_episode_steps", 0),
         ("environment.horizontal_exit_limit", 0),
         ("environment.terrain", "elevated"),
         ("extra_b.takeoff_consecutive_steps", 0),

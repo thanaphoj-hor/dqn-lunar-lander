@@ -127,7 +127,7 @@ Use one frozen runner for validation, official evaluation, and demos with separa
 
 ### ARC-15 · Logging and monitoring
 
-Use episode CSV rows as the durable measurement source. Aggregate training diagnostics into TensorBoard once per episode. Record warnings and errors separately with run ID, seed, episode, and step. Alert on stalled target success and bias, reject non-finite updates, and stop on inconsistent environment data. Follow R03, R05, and R06 for the distinct responses.
+Use episode CSV rows as the durable measurement source. Aggregate training diagnostics into TensorBoard once per episode, including per-episode reward and cumulative reward. Record warnings and errors separately with run ID, seed, episode, and step. Alert on stalled target success and bias, reject non-finite updates, and stop on inconsistent environment data. Follow R03, R05, and R06 for the distinct responses.
 
 ### ARC-16 · Metrics and reporting
 

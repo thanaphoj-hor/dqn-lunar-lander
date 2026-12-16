@@ -11,6 +11,14 @@ from dqn_lunar_lander.env.terrain.geometry import observation_x_to_world
 from .observation import ground_observation
 
 
+def map_height_ratio(lander_y: float, ground_y: float) -> float:
+    world_top = VIEWPORT_H / SCALE
+    available_height = world_top - ground_y
+    if available_height <= 0:
+        raise ValueError("ground height must be below the top of the map")
+    return (lander_y - ground_y) / available_height
+
+
 @dataclass(slots=True)
 class TakeoffState:
     config: ExtraBConfig
@@ -18,6 +26,7 @@ class TakeoffState:
     qualifying_steps: int = 0
     airborne: bool = False
     center_height_awarded: bool = False
+    highest_y: float = 0.0
 
     @property
     def progress(self) -> float:
@@ -30,6 +39,18 @@ class TakeoffState:
         self.qualifying_steps = 0
         self.airborne = False
         self.center_height_awarded = False
+        self.highest_y = initial_height
+
+    def observe_height_progress(
+        self,
+        observation: np.ndarray,
+        *,
+        center_x_tolerance: float,
+    ) -> float:
+        current_y = float(observation[1])
+        progress = max(0.0, current_y - self.highest_y)
+        self.highest_y = max(self.highest_y, current_y)
+        return progress if abs(float(observation[0])) <= center_x_tolerance else 0.0
 
     def observe(self, observation: np.ndarray) -> bool:
         was_airborne = self.airborne
@@ -48,17 +69,11 @@ class TakeoffState:
         self,
         *,
         x: float,
-        lander_y: float,
-        ground_y: float,
+        height_ratio: float,
         center_x_tolerance: float,
     ) -> bool:
         if not self.airborne or self.center_height_awarded:
             return False
-        world_top = VIEWPORT_H / SCALE
-        available_height = world_top - ground_y
-        if available_height <= 0:
-            raise ValueError("ground height must be below the top of the map")
-        height_ratio = (lander_y - ground_y) / available_height
         reached = (
             abs(x) <= center_x_tolerance
             and height_ratio >= self.config.center_height_ratio
@@ -66,6 +81,9 @@ class TakeoffState:
         if reached:
             self.center_height_awarded = True
         return reached
+
+    def is_high_altitude(self, height_ratio: float) -> bool:
+        return self.airborne and height_ratio > self.config.max_altitude_ratio
 
 
 class GroundTakeoffWrapper(gym.Wrapper):
@@ -106,6 +124,8 @@ class GroundTakeoffWrapper(gym.Wrapper):
             takeoff_confirmed=False,
             stationary_on_ground=False,
             center_height_confirmed=False,
+            height_progress=0.0,
+            high_altitude=False,
         )
         return observation, info
 
@@ -130,6 +150,14 @@ class GroundTakeoffWrapper(gym.Wrapper):
                 if sleep_terminated:
                     terminated = False
 
+        height_progress = self.state.observe_height_progress(
+            observation,
+            center_x_tolerance=self._center_x_tolerance,
+        )
+        height_ratio = map_height_ratio(
+            float(base_env.lander.position.y),
+            self.env.terrain_geometry.flat_height,
+        )
         stationary_on_ground = (
             not self.airborne
             and not fatal
@@ -145,15 +173,17 @@ class GroundTakeoffWrapper(gym.Wrapper):
         )
         center_height_confirmed = self.state.observe_center_height(
             x=float(observation[0]),
-            lander_y=float(base_env.lander.position.y),
-            ground_y=self.env.terrain_geometry.flat_height,
+            height_ratio=height_ratio,
             center_x_tolerance=self._center_x_tolerance,
         )
+        high_altitude = self.state.is_high_altitude(height_ratio)
         info["extra_b"] = self._state_info(
             sleep_terminated=sleep_terminated,
             takeoff_confirmed=takeoff_confirmed,
             stationary_on_ground=stationary_on_ground,
             center_height_confirmed=center_height_confirmed,
+            height_progress=height_progress,
+            high_altitude=high_altitude,
         )
         return observation, reward, terminated, truncated, info
 
@@ -203,6 +233,8 @@ class GroundTakeoffWrapper(gym.Wrapper):
         takeoff_confirmed: bool,
         stationary_on_ground: bool,
         center_height_confirmed: bool,
+        height_progress: float,
+        high_altitude: bool,
     ) -> dict:
         return {
             "airborne": self.airborne,
@@ -211,4 +243,6 @@ class GroundTakeoffWrapper(gym.Wrapper):
             "takeoff_confirmed": takeoff_confirmed,
             "stationary_on_ground": stationary_on_ground,
             "center_height_confirmed": center_height_confirmed,
+            "height_progress": height_progress,
+            "high_altitude": high_altitude,
         }

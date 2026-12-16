@@ -14,7 +14,10 @@ def test_factory_runs_real_lunar_lander_with_four_actions_and_target_observation
     config = ConfigManager.load(ROOT / "configs")
     environment = EnvironmentFactory(config, seed=42).create(RunMode.TEST)
     try:
-        assert environment.get_wrapper_attr("_max_episode_steps") == 1000
+        assert (
+            environment.get_wrapper_attr("_max_episode_steps")
+            == config.environment.max_episode_steps
+        )
         observation, info = environment.reset(seed=123)
         assert environment.action_space.n == 4
         assert observation.shape == (9,)
@@ -51,7 +54,10 @@ def test_extra_b_starts_on_flat_ground_and_latches_after_takeoff():
 
         _, reward, terminated, truncated, info = environment.step(0)
         assert info["extra_b"]["stationary_on_ground"]
-        assert info["extra_b_adjustment"] == config.extra_b.stationary_penalty_per_step
+        assert info["extra_b_adjustment"] == (
+            config.extra_b.stationary_penalty_per_step
+            + info["extra_b"]["height_progress_reward"]
+        )
         assert reward == info["total_reward"]
         assert not terminated
         assert not truncated
@@ -66,7 +72,10 @@ def test_extra_b_starts_on_flat_ground_and_latches_after_takeoff():
             raise AssertionError("configured takeoff criteria were not reached")
 
         assert info["extra_b"]["takeoff_confirmed"]
-        assert info["extra_b_adjustment"] == config.extra_b.takeoff_bonus
+        assert info["extra_b_adjustment"] == (
+            config.extra_b.takeoff_bonus
+            + info["extra_b"]["height_progress_reward"]
+        )
         assert reward == info["total_reward"]
         assert observation[-1] == 1.0
         assert info["landing_decision"].status.value == "in_progress"

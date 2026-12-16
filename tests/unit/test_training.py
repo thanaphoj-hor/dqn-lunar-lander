@@ -21,6 +21,7 @@ from dqn_lunar_lander.env import (
 )
 from dqn_lunar_lander.training import RunDirectory, Trainer, TrainingMonitor
 from dqn_lunar_lander.training.checkpoint import load_checkpoint, save_checkpoint
+from dqn_lunar_lander.training.logs import TrainingLogs
 from dqn_lunar_lander.training.schedules import read_episode_schedule
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -398,6 +399,7 @@ def test_training_log_contract(config, tmp_path):
         ]
     events = EventAccumulator(str(logs / "tensorboard")).Reload()
     for name in (
+        "Training/Reward_Per_Episode", "Training/Cumulative_Reward",
         "Training/Total_Return", "Training/Base_Return", "Training/Landing_Adjustment",
         "Training/Target_Success", "Training/Epsilon", "Training/Update_Available",
         "Training/Loss", "Training/Learning_Rate", "Training/Gradient_Norm",
@@ -406,3 +408,12 @@ def test_training_log_contract(config, tmp_path):
         "Validation/Target_Successes", "Validation/Mean_Return",
     ):
         assert [event.step for event in events.Scalars(name)] == [1, 2]
+    assert [event.value for event in events.Scalars("Training/Reward_Per_Episode")] == [
+        200.5, 200.5
+    ]
+    assert [event.value for event in events.Scalars("Training/Cumulative_Reward")] == [
+        200.5, 401.0
+    ]
+
+    resumed_logs = TrainingLogs(logs, tensorboard=False)
+    assert resumed_logs._cumulative_reward == 401.0

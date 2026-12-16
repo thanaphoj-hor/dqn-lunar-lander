@@ -26,8 +26,9 @@ evidence that it improves the policy.
 - **Ground takeoff (EXT-B):** implemented as an isolated, opt-in mode through
   `--extra_b`, with configurable spawn, takeoff threshold, consecutive-step
   requirement, progress observation, pre-takeoff sleep reward, one-time
-  takeoff bonus, center-height bonus, and per-step stationary-ground penalty.
-  Validate across matched runs before claiming a benefit.
+  takeoff bonus, new-high altitude reward, center-height bonus, and per-step
+  stationary-ground penalty. Validate across matched runs before claiming a
+  benefit.
 - **Double DQN:** implemented as a `dqn.algorithm` option. Compare it against
   standard DQN with matched seeds, budgets, and evaluation cases.
 

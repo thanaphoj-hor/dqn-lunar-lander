@@ -8,3 +8,6 @@ takeoff_bonus: 10.0
 stationary_penalty_per_step: -1.0
 center_height_ratio: 0.75
 center_height_bonus: 50.0
+height_progress_reward_scale: 200.0
+max_altitude_ratio: 0.8
+high_altitude_penalty_per_step: -1.0

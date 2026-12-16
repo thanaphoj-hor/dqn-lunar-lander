@@ -117,7 +117,7 @@ uv run poe train --config-dir "$RUN/configs" --precision
 
 ปุ่ม Space หยุดหรือเล่นต่อ, N ข้ามเที่ยว, 1/2/4 ปรับความเร็ว, B เลือก Best, L เลือก Latest, Esc ปิด Viewer เมื่อใช้เว็บให้เปิดหน้า Viewer ค้างไว้เพื่อเล่นภาพ
 
-Viewer ลองบินด้วยโมเดลที่บันทึกไว้และโหลดน้ำหนักใหม่ระหว่างเที่ยว ตัวเลข Safe และ Target นับเที่ยวที่ดูจบของ checkpoint ปัจจุบันเท่านั้น ใน TensorBoard ดู `Diagnostics/safe_landing_rate_pct`, `Diagnostics/target_success_rate_pct` และ `Validation/Target_Successes` ซึ่งเป็นจำนวนสำเร็จจาก 20 ครั้ง
+Viewer ลองบินด้วยโมเดลที่บันทึกไว้และโหลดน้ำหนักใหม่ระหว่างเที่ยว ตัวเลข Safe และ Target นับเที่ยวที่ดูจบของ checkpoint ปัจจุบันเท่านั้น ใน TensorBoard ดู `Training/Reward_Per_Episode` สำหรับ reward ราย episode และ `Training/Cumulative_Reward` สำหรับผลรวมสะสม รวมถึง `Diagnostics/safe_landing_rate_pct`, `Diagnostics/target_success_rate_pct` และ `Validation/Target_Successes` ซึ่งเป็นจำนวนสำเร็จจาก 20 ครั้ง
 
 ### เล่นย้อนหลังจาก Flight history
 

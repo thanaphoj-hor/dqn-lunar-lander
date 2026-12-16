@@ -2,6 +2,7 @@
 
 import csv
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -36,11 +37,35 @@ class TrainingLogs:
     ):
         self.include_shaping = include_shaping
         self.directory = directory
+        self._cumulative_reward = self._read_cumulative_reward()
         self.writer = (
             SummaryWriter(log_dir=str(directory / "tensorboard"))
             if tensorboard
             else None
         )
+
+    def _read_cumulative_reward(self) -> float:
+        path = self.directory / "episodes.csv"
+        if not path.exists() or path.stat().st_size == 0:
+            return 0.0
+        with path.open(encoding="utf-8", newline="") as stream:
+            reader = csv.DictReader(stream)
+            if not reader.fieldnames:
+                return 0.0
+            if "total_return" not in reader.fieldnames:
+                raise ValueError(f"{path} is missing the total_return column")
+            total = 0.0
+            for line, row in enumerate(reader, start=2):
+                try:
+                    value = float(row["total_return"])
+                except (TypeError, ValueError) as error:
+                    raise ValueError(
+                        f"{path} has an invalid total_return on line {line}"
+                    ) from error
+                total += value
+                if not math.isfinite(total):
+                    raise ValueError(f"{path} has a non-finite cumulative return")
+        return total
 
     def close(self) -> None:
         if self.writer is not None:
@@ -74,6 +99,7 @@ class TrainingLogs:
         updates: list[UpdateMetrics],
         learning_rate: float,
     ) -> None:
+        self._cumulative_reward += record.total_return
         row = record.as_row()
         if not self.include_shaping:
             row.pop("shaping_return")
@@ -84,6 +110,8 @@ class TrainingLogs:
             "Training",
             step,
             {
+                "Reward_Per_Episode": record.total_return,
+                "Cumulative_Reward": self._cumulative_reward,
                 "Total_Return": record.total_return,
                 "Shaping_Return": record.shaping_return,
                 "Base_Return": record.base_return,

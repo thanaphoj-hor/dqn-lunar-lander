@@ -24,8 +24,16 @@ class ExtraBRewardWrapper(gym.Wrapper):
             adjustment += self._config.takeoff_bonus
         if extra_b.get("center_height_confirmed", False):
             adjustment += self._config.center_height_bonus
+        height_progress_reward = (
+            self._config.height_progress_reward_scale
+            * float(extra_b.get("height_progress", 0.0))
+        )
+        adjustment += height_progress_reward
         if extra_b.get("stationary_on_ground", False):
             adjustment += self._config.stationary_penalty_per_step
+        if extra_b.get("high_altitude", False):
+            adjustment += self._config.high_altitude_penalty_per_step
+        extra_b["height_progress_reward"] = height_progress_reward
         reward += adjustment
         info["shaping_correction"] = (
             float(info["shaping_correction"]) + adjustment
