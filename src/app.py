@@ -11,6 +11,7 @@ COMMANDS = {
     "config": ("config", "Validate the YAML configuration"),
     "environment": ("env.check", "Check the wrapped environment"),
     "watch": ("viewer", "Watch live checkpoint previews"),
+    "start": ("training", "Train with Live Viewer and TensorBoard"),
     "train": ("training", "Train or resume a DQN agent"),
     "evaluate": ("evaluation", "Evaluate a frozen checkpoint"),
     "analyze": ("behavior", "Inspect landing positions and target sensitivity"),
@@ -39,4 +40,6 @@ def main(argv: list[str]) -> int:
         args = ["-m", module, "--logdir", "experiments"]
     else:
         args = ["-m", f"dqn_lunar_lander.{module}"]
+    if command == "start":
+        args.append("--monitor")
     return run_logged(command, [*args, *argv[1:]], Path("logs"), cwd=ROOT)

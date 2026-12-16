@@ -6,6 +6,23 @@
 cd "$HOME/Desktop/dqn-lunar-lander"
 ```
 
+## เริ่มเทรนพร้อม Live Viewer และ TensorBoard ในคำสั่งเดียว
+
+```sh
+uv run poe start
+```
+
+ใช้ `uv run main.py start` ได้เช่นกัน ระบบเริ่ม run ใหม่ตาม YAML ปัจจุบัน เปิด Live Viewer ของ run นี้และ TensorBoard ของทุก run ในโฟลเดอร์เดียวกันในสองแท็บ ดู URL ใน Terminal หากพอร์ต 8765 หรือ 6006 ไม่ว่าง ระบบจะเลือกพอร์ตอื่นให้ หากเบราว์เซอร์ไม่เปิด ให้กด URL ที่แสดง
+
+Viewer จะรอ checkpoint แรก ปกติที่ episode 50 แล้วโหลดน้ำหนักใหม่ระหว่างเที่ยว ทั้งสองบริการปิดเมื่อเทรนจบหรือกด Ctrl+C หากต้องการดูผลต่อหลังเทรนจบ ใช้คำสั่ง watch และ tensorboard แยกด้านล่าง
+
+| คำสั่ง | ใช้งาน |
+|---|---|
+| `uv run poe start --max-episodes 100` | ทดลองสั้น |
+| `uv run poe start --no-browser` | เปิดบริการและพิมพ์ URL โดยไม่เปิดแท็บ |
+| `uv run poe start --config-dir experiments/b-target-relative-42/configs --precision` | เริ่มเทรนใหม่ด้วย config ของ B และเปิด Precision |
+| `uv run poe start --resume "$RUN" --config-dir "$RUN/configs"` | เทรนต่อพร้อมดูสด หลังตั้งตัวแปร RUN |
+
 ## ดูโมเดล B ที่เทรนแล้ว
 
 ถ้า [Live Viewer](http://127.0.0.1:8765) และ [TensorBoard](http://localhost:6006) เปิดอยู่ เข้าเว็บได้เลย ถ้ายังไม่ได้เปิด ให้รันคนละ Terminal

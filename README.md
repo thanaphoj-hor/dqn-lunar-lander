@@ -53,6 +53,10 @@ uv sync --locked
 uv run poe check
 ```
 
+## Start training with both dashboards
+
+Run `uv run poe start` or `uv run main.py start` to train and open the web viewer and TensorBoard in two tabs. The viewer follows this run. TensorBoard scans the parent directory for all runs. The terminal prints both URLs, including fallback ports. Use any training options and add `--no-browser` for a headless session. Both services stop when training ends or you press Ctrl+C.
+
 ## Application entry point
 
 [main.py](main.py) forwards arguments to [src/app.py](src/app.py), which selects a command and runs it from the project root. [logging.py](src/dqn_lunar_lander/config/logging/logging.py) coordinates task execution with separate modules for terminal output (`console.py`), timestamped logs (`file.py`) and episode summaries (`progress.py`). [scripts/run_logged.py](scripts/run_logged.py) delegates developer tasks to the same logger. Training CSV and TensorBoard metrics remain in [training/logs.py](src/dqn_lunar_lander/training/logs.py).
@@ -110,6 +114,7 @@ Run `uv run poe tensorboard` or `uv run main.py tensorboard` from the project ro
 | Command | Purpose |
 |---|---|
 | `uv run poe --help` | List available tasks |
+| `uv run poe start` | Train with both dashboards |
 | `uv run poe watch` | Watch independent flights using the latest checkpoint |
 | `uv run poe tensorboard` | Compare all experiment runs with TensorBoard events |
 | `uv run poe lint` | Run Ruff, including a maximum McCabe complexity of 8 per function |

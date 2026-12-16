@@ -1,4 +1,5 @@
 import argparse
+from contextlib import nullcontext
 from pathlib import Path
 
 import torch
@@ -9,6 +10,7 @@ from dqn_lunar_lander.config.logging import configure_progress
 from dqn_lunar_lander.env import EnvironmentFactory, RunMode
 from dqn_lunar_lander.viewer.recording import BestRecorder
 
+from .dashboard import dashboards
 from .run_directory import RunDirectory
 from .trainer import Trainer
 
@@ -25,6 +27,15 @@ def _preflight(config) -> None:
         environment.close()
 
 
+def _load_config(config_directory, precision):
+    config = ConfigManager.load(config_directory)
+    if not precision:
+        return config
+    data = config.model_dump()
+    data["reward"]["precision_enabled"] = True
+    return ProjectConfig.model_validate(data)
+
+
 def run_training(
     *,
     config_directory: Path,
@@ -35,12 +46,10 @@ def run_training(
     device: str,
     record_best: bool = True,
     precision: bool = False,
+    monitor: bool = False,
+    open_browser: bool = True,
 ) -> None:
-    config = ConfigManager.load(config_directory)
-    if precision:
-        data = config.model_dump()
-        data["reward"]["precision_enabled"] = True
-        config = ProjectConfig.model_validate(data)
+    config = _load_config(config_directory, precision)
     _preflight(config)
     if resume is None:
         run_directory = RunDirectory.create(
@@ -101,7 +110,13 @@ def run_training(
         )
         if resume is not None:
             trainer.resume(run_directory.path / "checkpoints" / "latest.pt")
-        result = trainer.run()
+        services = (
+            dashboards(run_directory.path, open_browser=open_browser)
+            if monitor
+            else nullcontext()
+        )
+        with services:
+            result = trainer.run()
     except Exception:
         training_environment.close()
         validation_environment.close()
@@ -109,7 +124,6 @@ def run_training(
     finally:
         if recorder:
             recorder.close()
-
     print(
         f"Run {result.run_id}: {result.episodes} episodes, "
         f"{result.training_steps} steps; stopped: {result.stop_reason}. "
@@ -143,6 +157,14 @@ def main() -> None:
         action="store_true",
         help="Reward centered, simultaneous two-leg touchdowns",
     )
+    parser.add_argument(
+        "--monitor", action="store_true", help="Launch Live Viewer and TensorBoard"
+    )
+    parser.add_argument(
+        "--no-browser",
+        action="store_true",
+        help="Print dashboard URLs without opening tabs",
+    )
     arguments = parser.parse_args()
     configure_progress()
     run_training(
@@ -154,8 +176,13 @@ def main() -> None:
         device=arguments.device,
         record_best=not arguments.no_record_best,
         precision=arguments.precision,
+        monitor=arguments.monitor,
+        open_browser=not arguments.no_browser,
     )
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        raise SystemExit(130) from None

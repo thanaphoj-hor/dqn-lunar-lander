@@ -27,6 +27,7 @@ dev = [
 config = { cmd = "python main.py config", help = "Validate the six YAML configuration files" }
 environment = { cmd = "python main.py environment", help = "Validate the wrapped LunarLander environment" }
 watch = { cmd = "python main.py watch", help = "Watch live checkpoint previews" }
+start = { cmd = "python main.py start", help = "Train with Live Viewer and TensorBoard" }
 train = { cmd = "python main.py train", help = "Train the baseline DQN agent" }
 evaluate = { cmd = "python main.py evaluate", help = "Run the frozen-policy evaluation schedule" }
 analyze = { cmd = "python main.py analyze", help = "Audit landing positions and target sensitivity" }
