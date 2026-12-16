@@ -115,7 +115,7 @@ Use a fixed-capacity CPU ring buffer with preallocated NumPy arrays, uniform sam
 
 ### ARC-12 · Training pipeline
 
-Start with one environment and one learner. Keep exploration decay and target copies on explicit step counters. Track completed episodes separately for reporting, validation, and recovery. Evaluate candidate checkpoints greedily on fixed, balanced validation cases. Rank by target success rate, then mean return, then retain the earlier checkpoint on ties. Use validation progress for early stopping. Never select on the official trials.
+Start with one environment and one learner. Keep exploration decay and target copies on explicit step counters. Track completed episodes separately for reporting, validation, and recovery. Evaluate candidate checkpoints greedily on fixed, balanced validation cases. Rank by target success rate, then mean return, then retain the earlier checkpoint on ties. When enabled, use validation progress for early stopping. Never select on the official trials.
 
 ### ARC-13 · Checkpoint and recovery
 

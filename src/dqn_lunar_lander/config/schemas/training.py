@@ -31,6 +31,7 @@ class TrainingConfig(Settings):
     validation_episodes: PositiveInt
     validate_every_episodes: PositiveInt
     patience_checks: PositiveInt
+    early_stopping_enabled: bool
     min_improvement_successes: PositiveInt
     checkpoint_every_episodes: PositiveInt
     benchmark_episodes: PositiveInt

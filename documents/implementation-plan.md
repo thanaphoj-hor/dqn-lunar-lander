@@ -139,7 +139,7 @@ Covers DEV-01–04, DEV-08, REP-01–02, C09, C11, R02–03, R08–09, and HYP-1
 
 - **Status — implemented and tested:** atomic latest/best/numbered snapshots, full state restoration, configuration checks, episode/time limits, and stop reasons. Long-run equivalence has not been measured on the real environment.
 
-- **Acceptance criteria** — Save atomic numbered checkpoints every 50 episodes. Maintain separate latest and best files. Restore learner, replay, RNGs, counters, exploration, patience, and elapsed time. Stop at 3,000 training episodes, 90 minutes including validation, or early stopping, whichever occurs first. Record the reason.
+- **Acceptance criteria** — Save atomic numbered checkpoints every 50 episodes. Maintain separate latest and best files. Restore learner, replay, RNGs, counters, exploration, patience, and elapsed time. Stop at 3,000 training episodes, 90 minutes including validation, or early stopping when enabled, whichever occurs first. Record the reason.
 - **Test cases** — Compare resumed and uninterrupted deterministic runs. Simulate time spent validating. Test interrupted writes, corrupted files, and incompatible metadata. Verify resume cannot restart the time budget.
 - **Commit** — `feat(training): add resumable checkpoints and training limits`
 

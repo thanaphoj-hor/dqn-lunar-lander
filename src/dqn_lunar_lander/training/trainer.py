@@ -335,9 +335,13 @@ class Trainer:
         decay_complete = self.training_steps >= (
             self.config.dqn.warmup_steps + self.config.training.epsilon_decay_steps
         )
-        return decay_complete and (
-            self.checks_without_success_improvement
-            >= self.config.training.patience_checks
+        return (
+            self.config.training.early_stopping_enabled
+            and decay_complete
+            and (
+                self.checks_without_success_improvement
+                >= self.config.training.patience_checks
+            )
         )
 
     def _save_latest(self, *, stop_reason: str | None = None) -> None:

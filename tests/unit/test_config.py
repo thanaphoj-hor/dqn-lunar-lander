@@ -43,6 +43,7 @@ def test_approved_hyperparameters(baseline):
         train.patience_checks,
     ) == (20, 50, 10)
     assert (train.max_episodes, train.max_minutes, train.master_seed) == (3000, 90, 42)
+    assert train.early_stopping_enabled is False
     assert (
         train.warnings.safe_target_gap_pp,
         train.warnings.side_gap_pp,

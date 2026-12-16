@@ -356,3 +356,30 @@ def test_training_monitor_warns_after_persistent_gaps_without_changing_returns(c
     assert all(warning["run_id"] == "monitor-test" for warning in emitted)
     assert metrics["safe_target_gap_pp"] == pytest.approx(100)
     assert all(row["total_return"] == 1.0 for row in monitor._episodes)
+
+
+def test_early_stopping_can_be_disabled(config, tmp_path):
+    trainer, _, _ = build_trainer(config, tmp_path, "no-early-stop")
+    trainer.training_steps = (
+        config.dqn.warmup_steps + config.training.epsilon_decay_steps
+    )
+    trainer.checks_without_success_improvement = config.training.patience_checks
+    assert not trainer._should_stop_early()
+
+    enabled_training = config.training.model_copy(
+        update={"early_stopping_enabled": True}
+    )
+    enabled_config = config.model_copy(update={"training": enabled_training})
+    enabled_trainer, _, _ = build_trainer(
+        enabled_config,
+        tmp_path,
+        "early-stop",
+    )
+    enabled_trainer.training_steps = (
+        enabled_config.dqn.warmup_steps
+        + enabled_config.training.epsilon_decay_steps
+    )
+    enabled_trainer.checks_without_success_improvement = (
+        enabled_config.training.patience_checks
+    )
+    assert enabled_trainer._should_stop_early()

@@ -83,7 +83,7 @@ Append `target_x` at index 8 to form a nine-element float32 observation. Use two
 
 ## Configuration guide
 
-Run `uv run poe config` from the repository root. The six files implement the [approved baseline](documents/hyperparameters.md) with a limit of 3,000 episodes or 90 minutes including validation, whichever comes first.
+Run `uv run poe config` from the repository root. The six files implement the [approved baseline](documents/hyperparameters.md) with a limit of 3,000 episodes or 90 minutes including validation, whichever comes first. Early stopping is disabled in the current training config.
 
 | File | Settings |
 |---|---|

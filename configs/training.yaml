@@ -8,6 +8,7 @@ epsilon_decay_steps: 100000  # Starts after replay warm-up.
 validation_episodes: 20
 validate_every_episodes: 50
 patience_checks: 10  # Start counting after exploration decay.
+early_stopping_enabled: false
 min_improvement_successes: 1
 checkpoint_every_episodes: 50
 benchmark_episodes: 100
