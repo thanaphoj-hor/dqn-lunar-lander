@@ -19,7 +19,7 @@ The automated training, evaluation, and reporting tests use controlled fake envi
 | Area | Acceptance cases |
 |---|---|
 | Configuration and run data | Load and snapshot all six configs. Reject invalid settings, reused run IDs, corrupted checksums, and incompatible restores. |
-| Wrappers | Check 100 reset seeds, flat geometry, target/observation agreement, float32 shape (9,), and four actions. |
+| Wrappers | Check 100 reset seeds, flat geometry, target/observation agreement, float32 observation shape (9 baseline inputs or 10 with `relative_x`), and four actions. |
 | Landing and reward | Exercise the [scoring table](../documents/conflict.md), exact float32 limits, bounce, crash priority, exit, timeout, and once-only adjustment. |
 | DQN and training | Check ring-buffer restore, terminal versus truncated targets, finite updates, greedy validation isolation, checkpoint recovery, time limits, and diagnostic warnings. |
 | Evaluation and reports | Check fixed schedule balance/disjointness, frozen policy outputs, independent counts and rates, return reconciliation, and report blocking. |

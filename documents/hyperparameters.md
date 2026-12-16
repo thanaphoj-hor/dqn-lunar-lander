@@ -1,10 +1,10 @@
 # dqn-lunar-lander · Hyperparameter review
 
-**Approved airborne baseline · 19/19 · 16 December 2026**
+**Historical airborne baseline settings · 19/19 · 16 December 2026**
 
-[Architecture](architecture.md) · [Algorithm](algorithm.md) · [Requirements](requirement.md) · [Risk register](risk_assetment.md)
+[Architecture](architecture.md) · [Algorithm](algorithm.md) · [Requirements](requirement.md) · [Risk register](risk-assessment.md)
 
-The airborne baseline uses the approved settings except for the revised episode and time limits (HYP-15 and HYP-16). The 3,000-episode run and its official evaluation are complete; measured results and limitations are summarized in the [code analysis](code_analysis.md).
+This records the settings used for the completed historical 3,000-episode run and its official evaluation. New runs should use the current YAML configuration and save a snapshot; that snapshot is authoritative if defaults have changed. The historical results and limitations are summarized in the [code analysis](code_analysis.md). The configurable target-relative shaping and `relative_x` options are implemented but have not yet been compared in controlled training runs.
 
 ## Fixed decisions
 
@@ -72,4 +72,4 @@ The Selected column gives the approved choice and value. The other options are r
 
 ## Recording decisions
 
-The baseline settings are implemented in the YAML files and recorded in each run snapshot. The completed run ID is `20261216T123423Z-1ca14825`. Keep future adjustments in separate runs, link validation and official results by run ID, and do not overwrite existing evidence. See the [code analysis](code_analysis.md) before interpreting the baseline's low target-success rate.
+The completed run ID is `20261216T123423Z-1ca14825`. Its saved snapshot—not today's YAML defaults—is the reference for that historical run. The artifact directory is not present in this checkout. Keep future adjustments in separate runs, link validation and official results by run ID, and do not overwrite existing evidence. See the [code analysis](code_analysis.md) before interpreting the baseline's low target-success rate.

@@ -2,7 +2,7 @@
 
 ## Scope the change
 
-1. Identify the [requirement IDs](../documents/requirement.md), [approved decisions](../documents/conflict.md), and relevant [risks](../documents/risk_assetment.md).
+1. Identify the [requirement IDs](../documents/requirement.md), [approved decisions](../documents/conflict.md), and relevant [risks](../documents/risk-assessment.md).
 2. Define observable behavior and acceptance cases. Use the [requirements workflow](requirement-workflow.md) if a new choice affects scope.
 3. Keep optional ground takeoff and future experiments separate from the airborne baseline.
 
@@ -24,7 +24,7 @@ uv export --locked --no-dev --no-hashes --no-emit-project -o requirements.txt
 
 ## R02 training time and recovery
 
-Approved design, pending implementation. Prioritize the airborne baseline. Reserve time for evaluation, video export, and rehearsal before considering EXT-B under C12.
+The airborne trainer, checkpoint selection, and recovery flow are implemented. Keep validation and official evaluation separate, and reserve delivery time for verified reports, video export, and rehearsal before considering EXT-B under C12.
 
 - Measure elapsed time and throughput over the first 100 episodes. Automatically report progress, estimated time remaining, and remaining budget. Update estimates as episode lengths change.
 - Save numbered checkpoints every 50 episodes. Maintain `latest.pt` for recovery and `best.pt` for the best model under a predefined validation metric using seeds disjoint from the official evaluation. Keep the final 20 evaluation episodes separate from checkpoint selection.
@@ -51,7 +51,7 @@ Apply the landing adjustment once on the transition to a final result. Reset the
 
 At reset, select the target once from the training RNG or the scheduled evaluation row. Store the side and center in one immutable episode record. Observation, reward, landing, video, and logging components must read that record without resampling.
 
-At reset and every step, verify shape (9,), float32 dtype, index 8, component agreement, and the scheduled target when applicable. On mismatch, log run ID, episode, seed, step, component, expected and observed values. Stop the run before storing the invalid transition or reporting a result.
+At reset and every step, verify the configured observation shape (9 baseline inputs, or 10 when `relative_x` is enabled), float32 dtype, target at index 8, feature agreement, and the scheduled target when applicable. On mismatch, log run ID, episode, seed, step, component, expected and observed values. Stop the run before storing the invalid transition or reporting a result.
 
 ## R06 DQN diagnostics
 

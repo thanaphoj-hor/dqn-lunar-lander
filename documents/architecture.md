@@ -1,20 +1,20 @@
 # dqn-lunar-lander · System architecture
 
-**Architecture decisions · 16 December 2026**
+**Current implementation · reviewed 16 December 2026**
 
-[Requirements](requirement.md) · [Decisions](conflict.md) · [Risks](risk_assetment.md) · [DQN study guide](algorithm.md)
+[Requirements](requirement.md) · [Decisions](conflict.md) · [Risks](risk-assessment.md) · [DQN study guide](algorithm.md)
 
-The central question is whether the policy follows the assigned target. One immutable target drives each episode. One landing decision supplies the reward, metrics, and video. The final 20 evaluation episodes stay separate from checkpoint selection and supplemental demonstrations.
+The central question is whether the policy follows its assigned target. Each episode has one immutable target; one landing decision is shared by reward, metrics, and video consumers. Validation selects checkpoints separately from the fixed 20-case official evaluation and supplemental demonstrations.
 
-The repository provides a base-environment smoke test and a validated configuration package. The modules, interfaces, and artifact paths below describe the planned implementation. The proposed baseline runs locally in one Python process per task. Training and evaluation exchange files through a run directory.
+The airborne DQN pipeline is implemented. The current wrapper chain is built by `EnvironmentFactory`; reward scoring is grouped under `env/reward/`. Ground takeoff is not supported. The documented historical baseline completed, but its run artifacts are not included in this checkout.
 
 ## Decision register
 
-All 21 design decisions are recorded. ARC-01–06 reflect explicit selections. ARC-07–21 use recommended defaults within the agreed requirements. Implementation and verification are pending.
+All 21 design decisions are recorded. The airborne implementation follows them; optional ground takeoff and performance ablations remain future work.
 
 ### ARC-01 · Modular architecture with selective constructor injection
 
-**Approved B + C · Implementation pending**
+**Implemented**
 
 Group code by responsibility. Each task entry point builds the concrete components from validated settings and passes replaceable dependencies through constructors.
 
@@ -28,13 +28,13 @@ Keep training state outside the evaluator. Expose only action selection to evalu
 
 ### ARC-02 · Standard Python package with task-specific modules
 
-**Approved B + C · Implementation pending**
+**Implemented**
 
 Use the [repository layout](#2-repository-layout) below. Separate monitoring, recording, and CLI responsibilities. Keep shared interfaces and exceptions near their consumers until reuse justifies dedicated packages.
 
 ### ARC-03 · Configuration manager
 
-**Approved C · Configuration module implemented, training integration pending** · DEV-08, C11, R08
+**Implemented and integrated** · DEV-08, C11, R08
 
 Training, validation, evaluation, and resume use the same `ConfigManager` in `src/dqn_lunar_lander/config/`. The CLI supplies paths and passes validated settings to components. Individual wrappers and agents do not reopen YAML files.
 
@@ -56,9 +56,9 @@ See the [clean environment test](../ai-workflow/testing-workflow.md#r08-clean-en
 
 ### ARC-04 · Configurable environment factory with dependency injection
 
-**Approved C · Implementation pending** · ENV-01, ENV-02, EXT-B, C05, R05
+**Implemented for airborne starts** · ENV-01, ENV-02, EXT-B, C05, R05
 
-Construct `EnvironmentFactory` with validated configuration and injected providers for target management, terrain construction, and the base environment. Tests may supply deterministic substitutes. Each call to `create(mode, start_mode, render_mode)` builds a fresh environment, wrapper chain, target manager, and RNG state. Never share mutable episode state across instances.
+`EnvironmentFactory` accepts validated configuration and injectable base-environment and terrain-builder providers. Tests may supply deterministic substitutes. Each call to `create(mode, start_mode, render_mode)` builds a fresh environment, wrapper chain, episode state, and RNG state. Never share mutable episode state across instances.
 
 | RunMode | Target source | Purpose |
 |---|---|---|
@@ -74,9 +74,9 @@ Acceptance test: interleave two instances with opposite scheduled targets. Reset
 
 ### ARC-05 · Terrain builder and strategy pattern
 
-**Approved C · Implementation pending** · ENV-03, LDG-03, C01, R01
+**Implemented for flat two-zone terrain** · ENV-03, LDG-03, C01, R01
 
-The environment factory injects a `TerrainBuilder` into `TargetZoneWrapper`. After each base reset, the wrapper calls the builder once. The configured strategy supplies a single geometry description for collision fixtures, terrain rendering, and zone markers.
+`EnvironmentFactory` composes `EpisodeEnvironment`, `TargetObservationWrapper`, `LandingWrapper`, `LandingRewardWrapper`, and `ValidationWrapper`. `EpisodeEnvironment` assigns the target and reset seed, publishes an immutable context, and asks `TerrainBuilder` to apply the shared collision and rendering geometry after reset.
 
 | Module under `env/terrain/` | Responsibility |
 |---|---|
@@ -85,13 +85,13 @@ The environment factory injects a `TerrainBuilder` into `TargetZoneWrapper`. Aft
 | `builder.py` | Apply the geometry to the current environment and synchronize physics and rendering. |
 | `validator.py` | Compare installed collision edges and rendered markers with the intended geometry. Report the failing seed and coordinates. |
 
-Implement only `FlatTerrainStrategy` for the baseline. Reserve the elevated-center strategy for ENV-03-C. Test geometry separately from the simulator and run the [100-seed validation](../ai-workflow/testing-workflow.md#r01-terrain-validation) before training.
+The baseline uses `FlatTerrainStrategy`. An elevated-center strategy remains future work under ENV-03-C. Keep geometry checks separate from policy-performance experiments and retain the [terrain tests](../ai-workflow/testing-workflow.md#r01-terrain-validation).
 
 ### ARC-06 · Thin wrappers with a validation layer
 
-**Approved C · Implementation pending**
+**Implemented**
 
-Use five wrappers in the order in section 3. Delegate behavior to TargetManager, TerrainBuilder, ObservationBuilder, LandingEvaluator, and RewardCalculator. Keep state local to each environment. The outer ValidationWrapper rejects invalid actions before the simulation advances. After reset and step, validate the observation, episode target, and applicable decision and reward invariants before a transition can enter replay. Log the failed check and stop the run on inconsistencies. Model diagnostics stay in the agent.
+Keep episode state local to each environment. `ValidationWrapper` rejects invalid actions before the simulation advances. After reset and step, it validates observations, episode targets, and decision/reward invariants before transitions enter replay. Model diagnostics stay in the agent.
 
 ### ARC-07 · Data models and interfaces
 
@@ -103,7 +103,7 @@ Use one deterministic classifier for physical facts, target bounds, and limits. 
 
 ### ARC-09 · Reward composition
 
-A pure calculator maps a decision to one adjustment. The reward wrapper owns the once-per-episode guard. Keep the original shaping, log base and adjusted returns separately, and verify that their difference is the adjustment. A diagnostics warning cannot switch reward strategies. Reserve target-relative shaping for REW-01-C.
+A landing evaluator selects the configured terminal adjustment; `reward/precision.py` owns optional precision scoring; `reward/wrapper.py` adds Gymnasium reward, shaping, and the one-time landing adjustment. Base return, shaping return, and landing adjustment are logged separately. Target-relative shaping is an implemented option, but its policy performance still needs controlled runs.
 
 ### ARC-10 · DQN agent
 
@@ -149,7 +149,7 @@ Use pytest fixtures and injected substitutes for isolated unit tests. Run integr
 
 The development task runner is available now. Run `uv run poe check` for lint, configuration validation, tests, and smoke checks. Each task writes a separate timestamped file under `logs/` and preserves the child process exit code. Keep these task logs separate from experiment data.
 
-For the planned application CLI, use Python argparse with one module entry point, `python -m dqn_lunar_lander`, delegating to the cli package. Planned subcommands are `check`, `train`, `resume`, `evaluate`, `record`, and `report`. Validation belongs to training. Evaluation records the official clips, while record fills demo shortfalls only. Return a nonzero exit code on failed checks. These commands are design targets and are not yet runnable.
+The application CLI is implemented in `main.py` and `src/app.py`. Commands include `config`, `environment`, `start`, `train`, `watch`, `tensorboard`, `analyze`, `evaluate`, `report`, and `record`. Poe exposes developer tasks for lint, tests, smoke checks, and the full check sequence.
 
 ### ARC-21 · Optional ground takeoff
 
@@ -187,31 +187,31 @@ Use a fresh environment and independent random streams for each mode. The evalua
 
 ## 2. Repository layout
 
-The approved layout describes the implementation target. Create packages as their first modules are implemented.
+The current source layout is:
 
 ```text
 dqn-lunar-lander/
 ├── ai-workflow/                 Contributor guides
 ├── documents/                   Requirements, decisions, risks and design
 ├── configs/                     Six YAML files from DEV-08
-├── src/dqn_lunar_lander/
-│   ├── __main__.py              Dispatch to the CLI
-│   ├── config/                  Schemas, loading and validation
-│   ├── env/                     Factory, terrain, wrappers and landing logic
-│   ├── agent/                   Q-network, replay buffer and DQN updates
-│   ├── training/                Training, validation and checkpoint selection
-│   ├── evaluation/              Frozen policy, schedules and demo episodes
-│   ├── monitoring/              TensorBoard, progress and diagnostics
-│   ├── recording/               Overlays, MP4 encoding and clip checks
-│   ├── reporting/               Metrics, independent checks and reports
-│   ├── utils/                   Shared helpers for run files and metadata
-│   └── cli/                     Task entry points and dependency injection
+├── src/
+│   ├── app.py                   Application command dispatch
+│   └── dqn_lunar_lander/
+│       ├── config/              Schemas, loading, snapshots and validation
+│       ├── env/                 Factory, contracts, terrain and wrappers
+│       │   └── reward/          Landing scoring, precision and reward wrapper
+│       ├── agent/               Q-network, replay buffer and DQN updates
+│       ├── training/            Training, monitoring and checkpoint recovery
+│       ├── evaluation/          Frozen policy, schedules and recording
+│       ├── viewer/              Desktop/browser live viewer and flight history
+│       ├── reporting/           Metrics, verification and report exports
+│       └── behavior.py          Offline behavior diagnostics
 ├── tests/
 │   ├── unit/                    Individual components and boundary cases
 │   ├── integration/             Wrapper chain, short runs and recovery
 │   └── regression/              Reproducible cases for previous failures
 ├── experiments/<run_id>/        Generated data for one run
-├── scripts/                     Task logging and CLI helpers
+├── scripts/                     Task logging helper
 ├── logs/                        Local Poe task logs, ignored by Git
 ├── smoke_test.py                Original environment check
 ├── .gitignore
@@ -222,33 +222,33 @@ dqn-lunar-lander/
 └── uv.lock
 ```
 
-Configure package discovery in `pyproject.toml` for the `src/` layout. Use `dqn_lunar_lander` for Python imports. Keep task logic in the package so tests and CLI commands use the same implementation. Keep generated artifacts outside the importable package.
+Use `dqn_lunar_lander` for Python imports. Task logic is shared by tests and CLI commands. Generated run artifacts belong under `experiments/<run_id>/`, not in the importable package.
 
 ## 3. Environment and wrapper order
 
 ```mermaid
 flowchart LR
-    Base["LunarLander-v3 + TimeLimit"] --> Zone["TargetZoneWrapper"]
-    Zone --> Obs["TargetObservationWrapper"]
+    Base["LunarLander-v3"] --> Episode["EpisodeEnvironment"]
+    Episode --> Obs["TargetObservationWrapper"]
     Obs --> Landing["LandingWrapper"]
-    Landing --> Reward["LandingRewardWrapper"]
+    Landing --> Reward["reward.LandingRewardWrapper"]
     Reward --> Check["ValidationWrapper"]
-    Check --> Runner["Episode runner"]
+    Check --> Runner["Training / evaluation runner"]
     Runner -->|Discrete action| Check
 ```
 
-The forward arrows show data returning from reset or step. The runner calls only the outer wrapper. Actions travel inward unchanged. Keep the Gymnasium time limit inside the landing wrapper so the evaluator sees both termination flags.
+The runner calls only the outer wrapper. Actions travel inward unchanged. `EpisodeEnvironment` chooses a scheduled target or samples one for training, then applies terrain geometry and returns the target context. `LandingWrapper` captures physics facts; the reward wrapper combines the base Gymnasium reward with selected shaping and terminal adjustments.
 
-| Component | Proposed interface | Responsibility |
+| Component | Interface | Responsibility |
 |---|---|---|
-| Environment factory | `EnvironmentFactory.create(mode, start_mode, render_mode)` | Construct a fresh discrete environment and apply wrappers in the order above. |
-| TargetZoneWrapper | `reset(seed, options)` | Configure terrain after base reset. Select one target from the training RNG or a supplied scheduled case. Publish a frozen episode context. |
-| TargetObservationWrapper | `observation(base_obs)` | Extend the declared observation space and append the stored center on reset and step. |
+| Environment factory | `EnvironmentFactory.create(mode, start_mode, render_mode)` | Construct a fresh discrete environment and apply the wrapper chain. Ground start is rejected. |
+| EpisodeEnvironment | `reset(seed, options)` | Select a sampled or scheduled target, build `EpisodeContext`, and apply terrain geometry. |
+| TargetObservationWrapper | `observation(base_obs)` | Extend the declared observation space with target center and optional signed displacement. |
 | LandingWrapper | `step(action)` | Capture physics facts, call the evaluator, and attach its decision to `info`. |
-| LandingEvaluator | `classify(facts, target, limits)` | Apply C02–C04 in one place. Produce an outcome, flags, reason, and adjustment eligibility. |
-| LandingRewardWrapper | `step(action)` | Apply REW-01 once. Return the combined reward and expose both components in `info`. |
+| `reward.LandingEvaluator` | `classify(facts, context)` | Determine safety, target success, exclusive outcome, and configured terminal adjustment. |
+| `reward.LandingRewardWrapper` | `step(action)` | Apply optional target-relative shaping and terminal adjustment once; expose components in `info`. |
 | ValidationWrapper | `reset()`, `step(action)` | Check action membership, observation shape and dtype, finite values, target agreement, termination consistency, and duplicate adjustments. |
-| Episode runner | `run_episode(policy, case)` | Accumulate returns, emit one final record, and optionally send frames to the recorder. |
+| Episode runner | training/evaluation runner | Accumulate returns, emit one final record, and optionally send frames to the recorder. |
 
 Use a full Gymnasium wrapper for the reward adjustment because it needs the decision and termination flags. The renderer and report writer consume recorded decisions without recalculating landings.
 
@@ -265,12 +265,12 @@ Before training, verify flatness and leg clearance on 100 distinct reset seeds a
 | Record | Required content | Lifetime |
 |---|---|---|
 | EpisodeContext | Run ID, mode, episode ID, reset seed, assigned side, center, and inclusive bounds | One reset through the final frame |
-| Observation | float32 vector `[x, y, vx, vy, angle, angular_velocity, left_contact, right_contact, target_x]` | Returned on reset and every step |
+| Observation | Baseline float32 vector `[x, y, vx, vy, angle, angular_velocity, left_contact, right_contact, target_x]`; optional `relative_x = target_x - x` at index 9 | Returned on reset and every step |
 | Transition | Observation, integer action, combined reward, next observation, terminated, truncated | Training replay only |
 | LandingDecision | Reason, final status, exclusive outcome when final, and four Boolean flags | One per step, shared by consumers |
 | EpisodeRecord | Context, outcome, flags, original return, adjustment, total return, steps, and final x | One row per completed episode |
 
-The last observation element must match the assigned target at every step. Target centers are −0.30 and +0.30. The inclusive intervals are [−0.45, −0.15] and [0.15, 0.45]. Compare float32 thresholds directly and convert the 10° angle limit to radians before casting. Each absolute velocity limit is 0.10 in observation units. If a target mismatch occurs, log the components and stop before storing the invalid transition.
+Observation index 8 must match the assigned target at every step; with `relative_x` enabled, index 9 is the signed target displacement. Baseline centers are −0.30 and +0.30, with inclusive intervals [−0.45, −0.15] and [0.15, 0.45]. These geometry and safety thresholds can be configured. Compare float32 thresholds directly and convert the tilt limit from degrees to radians before casting. If a target mismatch occurs, log the components and stop before storing the invalid transition.
 
 ### Landing decision order
 
@@ -290,11 +290,13 @@ The last observation element must match the assigned target at every step. Targe
 
 **Example.** A left assignment followed by a safe stop at x = +0.30 produces one entry in the left-target, safe-right cell. Both safe and wrong-zone flags are true. The −100 adjustment applies exactly once. The episode remains a failure even if its combined return is positive.
 
+With precision disabled, these are the landing adjustments. When enabled, an in-zone landing also receives the configured precision bonus or penalty; a wrong-zone landing does not receive precision adjustment.
+
 ## 5. Training and recovery
 
 ```mermaid
 flowchart LR
-    State["9 inputs"] --> H1["128 + ReLU"]
+    State["9 baseline inputs; optional 10th"] --> H1["128 + ReLU"]
     H1 --> H2["128 + ReLU"]
     H2 --> Q["4 linear Q-values"]
     Q --> Policy["Epsilon-greedy action"]
@@ -334,9 +336,9 @@ Select five distinct successful videos with at least two per side. Check H.264 M
 |---|---|---|
 | `configs/`, `manifest.json`, `environment_info.json`, `config_checksum.sha256` | Run setup | Resume, evaluation, audit |
 | `checkpoints/` | Trainer | Recovery and frozen policy loader |
-| `logs/run.log`, `logs/errors.log` | Planned application logging with run ID, timestamp, severity, and component | Debugging and failure diagnosis |
-| `logs/train.csv`, `logs/validation.csv`, TensorBoard event files | Training and validation runners | Diagnostics and selection |
-| `evaluation_schedule.csv`, `logs/evaluation.csv` | Schedule generator and evaluator | Verification and reporting |
+| `logs/episodes.csv`, `logs/validation.csv`, `logs/rolling_metrics.csv`, `logs/warnings.jsonl`, `logs/errors.jsonl`, `logs/tensorboard/` | Training and validation | Diagnostics and checkpoint selection |
+| `logs/evaluation_schedule.csv`, `evaluation/results.csv` | Schedule generator and evaluator | Verification and reporting |
+| `logs/flights.sqlite3` | Training and viewer | Flight history and action replay |
 | `videos/` with sources, selections, metadata, and summary | Recorder | Presentation and audit |
 | `plots/`, `reports/` | Verified reporting pipeline | README and presentation |
 
@@ -360,14 +362,14 @@ stateDiagram-v2
 
 Ground mode needs a separate reset path to center the assembled lander at x = 0 with both legs supported, consistent contacts, and a fresh shaping reference. Suppress sleep-only completion and its landing payout before launch. Preserve crash, exit, and time-limit handling from every state. A qualifying step has both legs clear and a height gain of at least 0.10 over reset. Once airborne, keep landing checks active through descent. Compare with the preserved baseline using the same official cases.
 
-## 8. Implementation order and baseline settings
+## 8. Delivery status and baseline settings
 
-| Milestone | Evidence before proceeding |
+| Area | Current status |
 |---|---|
-| Configuration and environment | Six validated snapshots, terrain test across 100 seeds, and target synchronization checks |
-| Scoring and transitions | Boundary tests, one-time reward checks, and terminal versus truncation cases |
-| DQN and recovery | Hand-checked targets, a short training run, and resume equivalence |
-| Frozen evaluation | Separate validation seeds, 20 verified rows, and repeatable schedule |
-| Presentation | Verified plots, five playable clips, and source-linked results |
+| Configuration and environment | Implemented; keep schema, wrapper, and terrain regression tests |
+| Scoring and transitions | Implemented; reward options need controlled policy comparisons |
+| DQN and recovery | Implemented; multi-seed performance evidence remains future work |
+| Frozen evaluation | Implemented; historical 20-case results are documented but artifacts are not in this checkout |
+| Presentation | Historical metrics are documented; verify actual clips and rehearse before delivery |
 
-Use the [19 approved baseline settings](hyperparameters.md) for the initial pilot and record any subsequent changes per run. See the [development](../ai-workflow/development-workflow.md) and [testing](../ai-workflow/testing-workflow.md) workflows for acceptance checks.
+The completed historical run used the [19 baseline settings](hyperparameters.md). For new runs, use and preserve the effective YAML snapshot. See the [future-work register](future-work.md) for remaining implementation and experiment tasks.

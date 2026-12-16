@@ -1,20 +1,21 @@
 # dqn-lunar-lander
 
-[Quick command guide in Thai](documents/lazy-guidelin.md) covers setup, training, live viewing, evaluation and reports.
+[Quick-start guide in Thai](documents/quick-start-th.md) covers setup, training, live viewing, evaluation and reports.
 
 ## Project overview
 
 Can a lander follow a randomly assigned target while landing safely? This solo DRL course project implements and evaluates a standard DQN agent for landing in either the left or right zone.
 
-**Current status** — The 3,000-episode airborne baseline and its 20-case official evaluation are complete. The run recorded 46 target successes during training and 1/20 in evaluation; most official episodes landed safely but outside the assigned zone. See [code analysis](documents/code_analysis.md) for the evidence, interpretation, and limitations.
+**Current status** — The historical 3,000-episode airborne baseline and its 20-case official evaluation are complete. The recorded run had 46 target successes during training and 1/20 in evaluation. Its results are summarized in [code analysis](documents/code_analysis.md); the run artifacts are not included in this checkout, so treat those numbers as historical evidence rather than a reproducible local run.
 
-See the [configuration guide](documents/project/config-guide.md) for all six YAML files. Run `uv run poe analyze --run-dir experiments/<run-id>` for the [behavior audit](documents/code_analysis.md#behavior-audit).
+See the [configuration guide](documents/project/config-guide.md) for all six YAML files. Run `uv run poe analyze --run-dir experiments/your-run-id` for the [behavior audit](documents/code_analysis.md#behavior-audit).
 
 ## Project structure
 
 | File | Purpose |
 |---|---|
 | [src/dqn_lunar_lander/env/](src/dqn_lunar_lander/env/) | Episode contracts, LunarLander factory, and flat two-zone terrain |
+| [src/dqn_lunar_lander/env/reward/](src/dqn_lunar_lander/env/reward/) | Landing adjustments, precision scoring, and Gymnasium reward composition |
 | [src/dqn_lunar_lander/agent/](src/dqn_lunar_lander/agent/) | DQN policy, networks, and replay buffer |
 | [src/dqn_lunar_lander/training/](src/dqn_lunar_lander/training/) | [Training loop](src/dqn_lunar_lander/training/trainer.py), [schedules](src/dqn_lunar_lander/training/schedules.py), [logs](src/dqn_lunar_lander/training/logs.py) and checkpoint recovery |
 | [src/dqn_lunar_lander/evaluation/](src/dqn_lunar_lander/evaluation/) | Frozen evaluation, video capture, and demo clip selection |
@@ -27,7 +28,8 @@ See the [configuration guide](documents/project/config-guide.md) for all six YAM
 | [project/](documents/project/) | Bilingual descriptions of the observation, action, and reward |
 | [requirement.md](documents/requirement.md) | Requirements, decisions, and future experiments |
 | [conflict.md](documents/conflict.md) | Design decisions and scoring rules |
-| [risk_assetment.md](documents/risk_assetment.md) | Project risks and mitigation plans |
+| [risk-assessment.md](documents/risk-assessment.md) | Project risks and mitigation plans |
+| [future-work.md](documents/future-work.md) | Implemented-but-untested options and remaining experiments |
 | [hyperparameters.md](documents/hyperparameters.md) | 19 approved baseline settings and stopping rules |
 | [algorithm.md](documents/algorithm.md) | DQN study guide and training logic |
 | [presentation.md](documents/presentation.md) | Presentation outline and optional technical notes |
@@ -67,7 +69,7 @@ Run `uv run main.py` to list commands. In PyCharm, run `main.py` with the projec
 uv run main.py config
 uv run main.py train --help
 uv run main.py train --max-episodes 10
-uv run main.py analyze --run-dir experiments/<run-id> --pairs 0
+uv run main.py analyze --run-dir experiments/your-run-id --pairs 0
 ```
 
 The application commands below also work through `main.py` by replacing `uv run poe` with `uv run main.py`. Both routes use project-relative paths and the same task logs. Developer tasks (`lint`, `test`, `smoke`, `check`) remain available through Poe.
@@ -79,7 +81,7 @@ Training and evaluation always display live episode progress and save it to the 
 Start training with `uv run poe train`. In another terminal run `uv run poe watch` for the newest experiment, or select a saved run explicitly.
 
 ```sh
-uv run main.py watch --run-dir experiments/b-target-relative-42 --checkpoint best
+uv run main.py watch --run-dir experiments/your-run-id --checkpoint best
 uv run poe watch --web --port 8765
 ```
 
@@ -123,12 +125,12 @@ Run `uv run poe tensorboard` or `uv run main.py tensorboard` from the project ro
 | `uv run poe test` | Run pytest under tests/ |
 | `uv run poe smoke` | Check the original Gymnasium environment |
 | `uv run poe check` | Run lint, config, environment preflight, tests, and smoke in order, stopping at first failure |
-| `uv run poe train --max-episodes 100` | Train a bounded run (default config limit: 3,000 episodes / 90 minutes) |
-| `uv run poe train --resume experiments/<run-id>` | Resume the latest checkpoint in an existing run |
-| `uv run poe evaluate --run-dir experiments/<run-id> --record-videos` | Run the fixed 20-case evaluation and record clips |
-| `uv run poe record --run-dir experiments/<run-id>` | Fill missing clip quotas using separate demos (up to 25 attempts) |
-| `uv run poe analyze --run-dir experiments/<run-id>` | Inspect landing positions and target sensitivity in a separate diagnostic report |
-| `uv run poe report --run-dir experiments/<run-id>` | Verify raw results and export reports |
+| `uv run poe train --max-episodes 100` | Train a bounded run; the configuration and run snapshot hold the effective budget |
+| `uv run poe train --resume experiments/your-run-id` | Resume the latest checkpoint in an existing run |
+| `uv run poe evaluate --run-dir experiments/your-run-id --record-videos` | Run the fixed 20-case evaluation and record clips |
+| `uv run poe record --run-dir experiments/your-run-id` | Fill missing clip quotas using separate demos (up to 25 attempts) |
+| `uv run poe analyze --run-dir experiments/your-run-id` | Inspect landing positions and target sensitivity in a separate diagnostic report |
+| `uv run poe report --run-dir experiments/your-run-id` | Verify raw results and export reports |
 
 Each executed subtask prints its log path and mirrors stdout and stderr to `logs/<task>-<UTC timestamp>.log`. Files include the exit code on completion and are ignored by Git. A successful check creates five separate log files. Install the dev group with the default `uv sync --locked` to use Poe.
 
@@ -136,7 +138,7 @@ The smoke test checks the original eight observations, four actions, a PyTorch l
 
 ## Environment modification
 
-The baseline uses one continuous flat surface with two marked zones and a non-target center. The wrappers assign a target, extend observations, classify landings, adjust rewards once, and validate every transition. During training, each reset selects either side independently with probability 0.5. The target stays fixed until the episode ends.
+The baseline uses one continuous flat surface with two marked zones and a non-target center. The environment factory assigns a target; wrappers augment observations, classify landings, adjust rewards once, and validate transitions. During training, each reset selects either side independently with probability 0.5. The target stays fixed until the episode ends.
 
 | Target | Center | Inclusive x interval |
 |---|---:|---|
@@ -147,16 +149,16 @@ Use Box2D sleep to confirm rest after ruling out crashes and horizontal exits. A
 
 ## DQN architecture
 
-Append `target_x` at index 8 to form a nine-element float32 observation. Use two fully connected layers of 128 units each with ReLU, then four linear Q-values for no thrust, left orientation thrust, main thrust, and right orientation thrust. Each network has 18,308 trainable parameters. See [algorithm.md](documents/algorithm.md) for replay and target updates.
+The baseline appends `target_x` at index 8 to form a nine-element float32 observation. Setting `relative_x: true` appends `target_x - x` at index 9. The baseline uses two fully connected layers of 128 units each with ReLU, then four linear Q-values for no thrust, left orientation thrust, main thrust, and right orientation thrust. See [algorithm.md](documents/algorithm.md) for replay and target updates.
 
 ## Configuration guide
 
-Run `uv run poe config` from the repository root. The six files implement the [approved baseline](documents/hyperparameters.md) with a limit of 3,000 episodes or 90 minutes including validation, whichever comes first. Early stopping is disabled in the current training config.
+Run `uv run poe config` from the repository root. The six files implement the [approved baseline](documents/hyperparameters.md). The historical evaluation run used a 3,000-episode / 90-minute budget; new runs use the effective settings shown in their saved configuration snapshot. Early stopping is disabled in the baseline configuration.
 
 | File | Settings |
 |---|---|
 | [environment.yaml](configs/environment.yaml) | Zones, starting mode, and landing thresholds |
-| [reward.yaml](configs/reward.yaml) | Landing bonus and penalty |
+| [reward.yaml](configs/reward.yaml) | Landing shaping, terminal adjustments, and optional precision settings |
 | [dqn.yaml](configs/dqn.yaml) | Network and learning settings |
 | [training.yaml](configs/training.yaml) | Training budget, exploration, and seeds |
 | [evaluation.yaml](configs/evaluation.yaml) | Official 10 + 10 split, greedy policy, and schedule filename |
@@ -177,7 +179,7 @@ Use a fresh run directory for each snapshot. To compare a candidate configuratio
 
 ## Training instructions
 
-The default settings reproduce the baseline. Use [independent experiment switches](documents/project/config-guide.md#independent-experiment-switches) to change the distance reward (B), add signed horizontal displacement (C), or enable both. For B alone, set `shaping: target_relative` in `configs/reward.yaml` and keep `relative_x: false` in `configs/environment.yaml`. Run `uv run poe config` followed by `uv run poe train`.
+The code supports independent `target_relative` reward shaping (B) and signed `relative_x` observation input (C). These modes are implemented but need controlled training runs before claiming a performance improvement. Use [independent experiment switches](documents/project/config-guide.md#independent-experiment-switches), run `uv run poe config`, and start each configuration in a separate run directory.
 
 Training runs first validate the wrapped environment and save an immutable configuration snapshot, seed map, dependency/hardware manifest, and separate validation/evaluation schedules. Episode CSV, rolling diagnostics, TensorBoard, warnings, and atomic latest/best/numbered checkpoints are stored under the run directory. Resume with `--resume <run-directory>`; configuration mismatches are rejected.
 
@@ -191,8 +193,8 @@ The optional video route captures H.264 MP4 at 1280 × 720 and the environment's
 
 ## Experiment results
 
-The completed baseline is `experiments/20261216T123423Z-1ca14825`: 3,000 episodes and 922,005 training steps. Its frozen 20-case evaluation had 1 target success (1/10 left, 0/10 right); see the [code analysis](documents/code_analysis.md) for the measured landing breakdown and interpretation. The reporting command verifies raw results before exporting training returns with a trailing 100-episode mean and ±1 population SD, six rolling rates, an outcome heatmap, Markdown, JSON, 300 DPI PNG, and PDF. Treat the single run and 20 evaluation cases as limited evidence, not a definitive diagnosis.
+The documented baseline run is `20261216T123423Z-1ca14825`: 3,000 episodes and 922,005 training steps. Its frozen 20-case evaluation had 1 target success (1/10 left, 0/10 right); see the [code analysis](documents/code_analysis.md) for measured outcomes and limitations. The run directory is not present in this checkout. Treat the single run and 20 evaluation cases as limited evidence, not a definitive diagnosis.
 
 ## Future work
 
-Start Phase 2 only if time remains after baseline training, the 20 scheduled evaluations, all required plots, and five qualifying videos are complete. Require at least 14/20 successes overall (70%) and at least 6/10 on each side (60%). These are internal planning thresholds. Only the scheduled trials count. Phase 2 tests ground takeoff from the center. In this mode, require five consecutive steps with both legs clear and an observation height gain of at least 0.10 before checking landings. Later comparisons include alternative observations, landing thresholds, impact detection, target-based reward shaping, Double DQN, a dueling architecture, and wider hidden layers. See [requirement.md](documents/requirement.md) for the full list.
+Ground takeoff remains unsupported and is optional. The `target_relative` shaping and `relative_x` observation options are implemented but not performance-validated. Other candidate work includes multi-seed evaluation, alternative observations/reward/landing criteria, Double DQN, dueling or wider networks, and richer video overlays. See the [future-work register](documents/future-work.md) for scope and status.

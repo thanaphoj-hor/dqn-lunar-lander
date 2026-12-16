@@ -6,7 +6,7 @@ Study guide for [DRL-02](requirement.md). The measured airborne baseline and its
 
 At each step, the agent observes the lander, chooses one engine command, and receives a reward and a new observation. The goal is to maximize expected discounted return. Each episode independently assigns the left or right zone with equal probability.
 
-The nine inputs are `[x, y, vx, vy, angle, angular_velocity, left_contact, right_contact, target_x]`. The same physical state can require different actions depending on the target. Including `target_x` lets the agent distinguish these cases.
+The baseline has nine inputs: `[x, y, vx, vy, angle, angular_velocity, left_contact, right_contact, target_x]`. The optional `relative_x` configuration appends `target_x - x` as input 10. The same physical state can require different actions depending on the target. Including `target_x` lets the agent distinguish these cases.
 
 The left zone spans [−0.45, −0.15] and the right zone spans [0.15, 0.45]. The respective centers are −0.3 and +0.3. Both endpoints count. Check crashes first. Horizontal exits and time-limit-only endings are other failures. Require Box2D sleep before evaluating tilt, velocity, contact, and zone criteria under LDG-01.
 
@@ -25,11 +25,11 @@ y = r + γ max_a′ Q_target(s′, a′)          otherwise
 
 For example, with r = 2, γ = 0.99 and a maximum next value of 10, the target is 11.9. For a terminal transition it is 2. The discount here is illustrative.
 
-Under REW-01, r includes Gymnasium’s original reward. Add 200 once for a successful landing or subtract 100 once for a non-crash landing outside the assigned zone even when unsafe. Keep the original distance shaping for this baseline. Log the original episode return and the one-time landing adjustment separately. Their sum is the reported episode return. Target-relative shaping remains a future experiment (REW-01-C).
+Under REW-01, r includes Gymnasium’s original reward. Add 200 once for a successful landing or subtract 100 once for a non-crash landing outside the assigned zone even when unsafe. The baseline uses Gymnasium's original distance shaping. The implemented `target_relative` mode replaces its center-distance signal with a target-relative potential by adding the change in `100 × (hypot(x, y) - hypot(x - target_x, y))` on each nonterminal step. Log base return, shaping correction, and landing adjustment separately; their sum is the reported episode return. Both target-relative shaping and the relative observation are configurable, but their performance still needs controlled runs; see [future work](future-work.md).
 
 ## 4. Network architecture
 
-The PyTorch baseline uses nine inputs, two fully connected hidden layers with 128 units and ReLU each, and four linear outputs (18,308 trainable parameters per network). The 256 × 256 alternative is reserved for future work. Output indices 0–3 correspond to no thrust, left orientation engine, main engine, and right orientation engine. Read input width from `env.observation_space.shape[0]` and output width from `env.action_space.n` after wrapping. Check them against the configuration. Before loading weights, compare the saved algorithm, layer sizes, and ordered feature names with the active model and environment. A tenth input of `target_y` cannot substitute for `delta_x`. Each output estimates a return, which can be negative. No softmax is needed.
+The PyTorch baseline uses nine inputs, two fully connected hidden layers with 128 units and ReLU each, and four linear outputs (18,308 trainable parameters per network). With `relative_x` enabled, the input width is ten. A 256 × 256 network remains a future comparison. Output indices 0–3 correspond to no thrust, left orientation engine, main engine, and right orientation engine. Read input width from `env.observation_space.shape[0]` and output width from `env.action_space.n` after wrapping. Check them against the configuration. Before loading weights, compare the saved algorithm, layer sizes, and ordered feature names with the active model and environment. A tenth input of `target_y` cannot substitute for `delta_x`. Each output estimates a return, which can be negative. No softmax is needed.
 
 ## 5. Experience replay
 

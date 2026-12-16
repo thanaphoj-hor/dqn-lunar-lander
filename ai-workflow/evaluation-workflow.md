@@ -1,6 +1,6 @@
 # dqn-lunar-lander · Evaluation workflow
 
-Use this protocol once the evaluation entry point and trained checkpoint exist. Follow [EVL-01, EVL-02, and DEV-09](../documents/requirement.md) and the [approved scoring rules](../documents/conflict.md).
+The evaluation, reporting, and recording entry points are implemented. Use this protocol after selecting a frozen checkpoint; the historical run artifacts are not included in this checkout. Follow [EVL-01, EVL-02, and DEV-09](../documents/requirement.md) and the [approved scoring rules](../documents/conflict.md).
 
 ## 1. Freeze the experiment
 
@@ -10,7 +10,7 @@ Compare candidate checkpoints on the same recorded validation seeds using a pred
 
 Generate `evaluation_schedule.csv` once per evaluation set from a recorded seed. Shuffle ten left and ten right targets and save `episode_id`, `target_side`, and `reset_seed`. Reuse the same pairs across models.
 
-Run each scheduled episode once. Verify observation index 8 matches the assigned side throughout. Preserve all failures. If a technical error invalidates the run, document it and retain the original records separately.
+Run each scheduled episode once. Verify observation index 8 matches the assigned target throughout. Preserve all failures. If a technical error invalidates the run, document it and retain the original records separately.
 
 ## 3. Reconcile results
 

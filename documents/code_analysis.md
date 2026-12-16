@@ -4,7 +4,7 @@
 
 Option A now passes the same RewardConfig to landing classification and validation. The pre-fix observations below describe the original baseline. Its default reward values are unchanged. The regression test exercises the full wrapper stack with +321 and −45. See the [configuration guide](project/config-guide.md).
 
-Run `uv run poe analyze --run-dir experiments/<run-id>` with a saved config snapshot. The command replaces only the diagnostic report at `diagnostics/behavior.json` inside the run. Training and evaluation CSVs are summarized separately when present. Use `--pairs 0` for CSV analysis alone. With best.pt, the default probe runs 20 pairs on CPU using the run manifest and both schedules. Seeds start at 80100 and skip official and validation seeds. A missing checkpoint skips the probe.
+Run `uv run poe analyze --run-dir experiments/your-run-id` with a saved config snapshot. The command replaces only the diagnostic report at `diagnostics/behavior.json` inside the run. Training and evaluation CSVs are summarized separately when present. Use `--pairs 0` for CSV analysis alone. With best.pt, the default probe runs 20 pairs on CPU using the run manifest and both schedules. Seeds start at 80100 and skip official and validation seeds. A missing checkpoint skips the probe.
 
 | Output | Interpretation |
 |---|---|
@@ -24,7 +24,7 @@ The airborne DQN baseline completed the configured 3,000 training episodes, but 
 
 ## Measured run
 
-Source artifacts: `experiments/20261216T123423Z-1ca14825`.
+Historical source artifacts: `experiments/20261216T123423Z-1ca14825` (not included in this checkout).
 
 | Measure | Training | Official evaluation |
 |---|---:|---:|
@@ -58,9 +58,9 @@ The best-supported conclusion is that this policy failed to reliably select the 
 
 | Priority | Evidence in the repository | Consequence |
 |---|---|---|
-| High · reward design | [Observation](../src/dqn_lunar_lander/env/observation.py#L23) appends the correct target. [LandingRewardWrapper](../src/dqn_lunar_lander/env/wrappers.py#L48) passes through the original step reward until a final decision. Gymnasium 1.4.0 uses changes in −100 × sqrt(x² + y²) as its position term. | The center is outside both target intervals. For identical motion, the position signal is identical for either assignment. This is a plausible cause of poor targeting. |
-| High · delayed feedback | [LandingEvaluator](../src/dqn_lunar_lander/env/landing.py#L47) waits for sleep or failure. The [trainer](../src/dqn_lunar_lander/training/trainer.py#L185) passes the adjusted reward to [uniform replay](../src/dqn_lunar_lander/agent/replay.py#L95). | Only 46 of 922,005 historical transitions could carry the success bonus, about 0.005%. With γ = 0.99, a 300-point terminal difference contributes about 14.71 discounted points 300 steps earlier, all else equal. The actual replay sampling rate was not measured. |
-| High · original configuration defect, fixed in A | The [factory](../src/dqn_lunar_lander/env/factory.py) now passes RewardConfig to both [landing logic](../src/dqn_lunar_lander/env/landing.py#L79) and [validation](../src/dqn_lunar_lander/env/validation.py#L88). | The original constants matched the baseline settings, so the defect alone cannot explain the historical 5%. New runs honor reward.yaml edits. |
+| High · reward design | [Observation](../src/dqn_lunar_lander/env/observation.py) appends the correct target. [LandingRewardWrapper](../src/dqn_lunar_lander/env/reward/wrapper.py) passes through the original step reward until a final decision. Gymnasium 1.4.0 uses changes in −100 × sqrt(x² + y²) as its position term. | The center is outside both target intervals. For identical motion, the position signal is identical for either assignment. This is a plausible cause of poor targeting. |
+| High · delayed feedback | [LandingEvaluator](../src/dqn_lunar_lander/env/reward/reward.py) waits for sleep or failure. The [trainer](../src/dqn_lunar_lander/training/trainer.py#L185) passes the adjusted reward to [uniform replay](../src/dqn_lunar_lander/agent/replay.py#L95). | Only 46 of 922,005 historical transitions could carry the success bonus, about 0.005%. With γ = 0.99, a 300-point terminal difference contributes about 14.71 discounted points 300 steps earlier, all else equal. The actual replay sampling rate was not measured. |
+| High · original configuration defect, fixed | The [factory](../src/dqn_lunar_lander/env/factory.py) passes RewardConfig to [landing logic](../src/dqn_lunar_lander/env/reward/reward.py) and [validation](../src/dqn_lunar_lander/env/validation.py). | The original constants matched the baseline settings, so the defect alone cannot explain the historical 5%. New runs honor reward.yaml edits. |
 | Medium · scoring incentive | Gymnasium awards +100 on sleep. Under [C03](conflict.md), an unsafe in-zone non-crash stop has zero adjustment. | A failed in-zone stop can receive +100 on the final step while a safe miss receives 0. This follows the chosen rule. Treat any penalty change as a separate experiment. |
 | Medium · verification gap | [Evaluation verification](../src/dqn_lunar_lander/evaluation/metrics.py#L143) checks success against the outcome label and reconciles returns. Both labels originate in the same evaluator. | The verifier does not independently recompute zone membership from final_x. Audit geometry from the raw records before attributing every miss to policy behavior. |
 
@@ -85,11 +85,11 @@ For the original controller, all 20 left/right pairs matched exactly in the firs
 
 ### Next decisions
 
-1. **A · Audit implemented, historical replay pending.** Recover the historical evaluation CSV and best checkpoint. Cross-tabulate final x by assigned side, separating the center gap, opposite pad and outer misses. On separate paired diagnostic seeds, compare greedy actions and Q-values with only target_x flipped and measure the change in final x. Route both adjustment logic and validation through RewardConfig. Require a non-default reward regression test and unchanged baseline behavior.
-2. **B · Test target-relative shaping.** After A, replace only the original position potential with −100 × sqrt((x − target_x)² + y²). On nonterminal steps add the change in the new potential minus the change in the old potential. Initialize both at reset. Preserve Gymnasium terminal overrides, the original bonus and penalty, and separate logs for base, shaping correction, and terminal adjustment. Update reward reconciliation tests. This needs a new configuration mode.
-3. **C · Test a relative observation separately.** Retain the original reward and append signed displacement as a tenth feature alongside target_x. Update feature validation, model inputs and checkpoint metadata. Train a new model. Avoid changing observation and shaping simultaneously in the first comparison.
+1. **A · Reproduce and audit the historical model.** Recover the historical evaluation CSV and best checkpoint if available. Cross-tabulate final x by assigned side, separating the center gap, opposite pad, and outer misses. Compare greedy actions and Q-values with only `target_x` flipped on paired diagnostic seeds. The current analyzer supports these probes, but historical replay cannot be performed without the checkpoint and raw episode data.
+2. **B · Compare target-relative shaping.** The `target_relative` shaping mode is implemented. Compare it with the original potential using matched training budgets, validation schedules, and held-out evaluation cases; do not infer improvement from return alone.
+3. **C · Compare the relative observation.** The optional `relative_x` feature is implemented. Compare it with the nine-input baseline while keeping reward settings fixed, then test the combined B+C configuration separately.
 
-Use the same training budget, seeds, and balanced validation cases across variants. Compare target success, safe landing, per-side success and absolute final target distance. Preserve the historical run. Keep any new held-out evaluation separate from tuning. Check the original 3,000-episode configuration before comparing against the earlier 1,000-episode plan.
+Use matched training budgets, independent training seeds, and balanced validation cases across variants. Compare target success, safe landing, per-side success, and absolute final target distance. Preserve the historical run and keep held-out evaluation separate from tuning.
 
 ## Complexity refactor
 

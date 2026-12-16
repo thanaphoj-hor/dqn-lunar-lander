@@ -2,6 +2,8 @@
 
 ## Course requirements
 
+This file preserves the course requirements and approved baseline behavior. The core airborne pipeline is implemented. `target_relative` reward shaping and the `relative_x` observation option are also implemented, but their performance has not been compared in controlled training runs. Ground takeoff remains unsupported. See the [future-work register](future-work.md) for current implementation and experiment status.
+
 | No | Req No. | Description |
 |---:|---|---|
 | 1 | TEM-01 | Complete this project individually (solo project). |
@@ -66,7 +68,7 @@ Test each alternative separately against Option A after the initial implementati
 | No | Req No. | Description |
 |---:|---|---|
 | 1 | ENV-05-B | Append `target_x` and `target_y` to the original observation to represent both coordinates of the target center (10 values total). |
-| 2 | ENV-05-C | Append `target_x` and the signed horizontal displacement `delta_x = target_x - lander_x` to the original observation (10 values total). |
+| 2 | ENV-05-C | Implemented as the optional `relative_x` feature at index 9. A controlled policy-performance comparison remains future work. |
 
 ## Future work for LDG-01
 
@@ -87,7 +89,7 @@ Keep the same rest, contact, and target-zone requirements. Test these alternativ
 
 | No | Req No. | Description |
 |---:|---|---|
-| 1 | REW-01-C | Keep Option B’s landing bonus and penalty. In a separate future experiment, replace only the center-based distance potential with `-100 * sqrt((x - target_x)^2 + y^2)` (mathematical notation). Use the change in potential between steps for shaping. |
+| 1 | REW-01-C | Implemented as the configurable `target_relative` shaping mode. A controlled training and evaluation comparison remains future work; see the [configuration guide](project/config-guide.md#independent-experiment-switches). |
 
 ## Future work for C03
 
@@ -125,3 +127,5 @@ Keep the same rest, contact, and target-zone requirements. Test these alternativ
 | No | Req No. | Description |
 |---:|---|---|
 | 1 | R13-C | Add a takeoff-specific timeout, maximum height tracking, takeoff success rate, state transition logs, and an automated ground-versus-air performance report. The basic comparison in DEV-11 remains required if EXT-B succeeds. |
+
+For the consolidated prioritized list, including work that remains unimplemented versus implemented options that still need experiments, see [future-work.md](future-work.md).

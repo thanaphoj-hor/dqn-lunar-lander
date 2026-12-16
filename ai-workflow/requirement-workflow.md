@@ -37,7 +37,7 @@ Create or update [conflict.md](../documents/conflict.md). Check related requirem
 
 ## 4. Assess risks
 
-Create or update [risk_assetment.md](../documents/risk_assetment.md). Use the existing filename so links stay valid. For each risk record its ID, affected requirements, failure mode, likelihood, impact, warning signs, mitigation, and verification evidence.
+Create or update [risk-assessment.md](../documents/risk-assessment.md). Keep links pointed at the corrected filename. For each risk record its ID, affected requirements, failure mode, likelihood, impact, warning signs, mitigation, and verification evidence.
 
 Score likelihood and impact from 1 to 3 and multiply them. Review high risks (6–9) first, followed by medium (3–4) and low (1–2). Use choices for mitigation decisions. Reassess after testing and retain unresolved risks even after a related design decision is approved.
 

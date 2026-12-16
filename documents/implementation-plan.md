@@ -1,10 +1,10 @@
 # dqn-lunar-lander · Implementation plan
 
-**16 December 2026** · Starting revision `03b9594` · Presentation on **18 December 2026**
+**Status reviewed 16 December 2026** · Starting revision `03b9594` · Presentation scheduled for **18 December 2026**
 
-[Requirements](requirement.md) · [Architecture](architecture.md) · [Hyperparameters](hyperparameters.md) · [Decisions](conflict.md) · [Risks](risk_assetment.md)
+[Requirements](requirement.md) · [Architecture](architecture.md) · [Hyperparameters](hyperparameters.md) · [Decisions](conflict.md) · [Risks](risk-assessment.md)
 
-**Start with T01.** Complete the airborne baseline through P5 before considering ground takeoff. Verify the recorder and reporting pipeline with test cases before spending the official 20 trials.
+This plan is now a delivery-status record. P0–P4 are implemented; the historical airborne baseline and its official evaluation were completed. The optional ground-takeoff phase remains unimplemented. Use the [future-work register](future-work.md) for experiments and features that still need work.
 
 | Phase | Tasks | Depends on | Evidence to finish |
 |---|---|---|---|
@@ -16,16 +16,16 @@
 | P5 · Baseline delivery | T18–T20 | P3, P4 | Frozen checkpoint, 20 trials, five clips, plots and presentation |
 | P6 · Optional ground takeoff | T21–T22 | P5 and C12 | Verified takeoff and comparison with the airborne run |
 
-**Suggested schedule.** Prioritize P1–P2 on 16 December and P3–P5 on 17 December. Reserve 18 December for corrections and rehearsal. Reassess after timing the pilot. Defer P6 first if time is limited.
+**Original schedule (historical).** P1–P2 were prioritized on 16 December, P3–P5 on 17 December, with 18 December reserved for corrections and rehearsal. P6 was optional and deferred.
 
 ## How to track progress
 
-- T00–T02 record completed work in the current uncommitted worktree. When completing a task, record the test result, actual commit, and evidence path or run ID. Do not create a commit unless requested. The commit messages below are proposals except for T00.
-- Run targeted pytest cases and `uv run poe check` from the repository root. Include regression tests with each change. Application commands such as `train` and `evaluate` are planned under ARC-20.
+- T00–T20 describe work already completed or evidenced historically. Record new implementation, experiment results, and commits only when those tasks are performed. The commit messages below are historical examples.
+- Run targeted pytest cases and `uv run poe check` from the repository root. Include regression tests with each change. The application commands such as `train` and `evaluate` are implemented under ARC-20.
 - Store artifacts under `experiments/<run_id>/`. Keep test data, validation, official trials, and supplemental demos separate. Commit source, tests, and reviewed summaries. Exclude raw logs, checkpoints, and recordings from routine commits.
 - Follow the [development](../ai-workflow/development-workflow.md), [testing](../ai-workflow/testing-workflow.md), [evaluation](../ai-workflow/evaluation-workflow.md), and [commit](../ai-workflow/general-workflow.md) guides.
 
-**Current status — airborne baseline complete; optional ground takeoff remains future work.** The run `experiments/20261216T123423Z-1ca14825` completed all 3,000 episodes and 922,005 training steps. Its frozen official evaluation and report contain 20 cases and 1 target success. `uv run poe check` passes all 101 tests, and the report command verifies the run artifacts. The low target-success rate and limits of this single run are recorded in [code analysis](code_analysis.md); do not treat the run as proof of a specific root cause.
+**Current status — baseline implementation and historical evaluation complete; delivery rehearsal and future experiments remain.** The run `experiments/20261216T123423Z-1ca14825` is documented as completing 3,000 episodes and 922,005 training steps. Its 20-case evaluation recorded 1 target success. The run directory is absent from this checkout, so its outputs cannot be reproduced here. See [code analysis](code_analysis.md) for the recorded evidence and limitations, and [future work](future-work.md) for remaining experiments and features.
 
 ## P0 · Foundation
 
@@ -41,7 +41,7 @@ Covers ENV-01–05, LDG-01–03, REW-01, DEV-06–08, C01–06, R01, R04, and R0
 
 ### T01 · Define episode contracts and the environment factory
 
-**Status — complete locally, not committed.** Added immutable episode contracts, a fresh discrete LunarLander factory, per-instance reset and target RNGs, scheduled-case enforcement, and cleanup when base-environment validation fails. The current project check passes with 100 tests and the smoke check; Box2D emits three dependency deprecation warnings.
+**Status — implemented and committed.** Added immutable episode contracts, a fresh discrete LunarLander factory, per-instance reset and target RNGs, scheduled-case enforcement, and cleanup when base-environment validation fails.
 
 - **Acceptance criteria** — Create independent LunarLander-v3 instances with four discrete actions. Define immutable episode context, decision, and result records. Reject unsupported modes and close resources on failure.
 - **Test cases** — Interleave two instances. Reset one and verify the other retains its state and RNG sequence. Reject an evaluation reset without a scheduled target. Check cleanup on exceptions.
@@ -49,7 +49,7 @@ Covers ENV-01–05, LDG-01–03, REW-01, DEV-06–08, C01–06, R01, R04, and R0
 
 ### T02 · Build flat terrain and align markers
 
-**Status — complete locally, not committed.** Rebuilds collision and sky polygons from shared geometry, keeps the base ground edge, provides leg clearance, aligns both markers, and highlights the selected interval. Automated tests cover 100 reset seeds, both assignments, and injected-slope rejection. Both target frames were manually inspected and saved under the pilot's `visual_review/` directory.
+**Status — implemented and covered by terrain integration tests.** Rebuilds collision and sky polygons from shared geometry, keeps the base ground edge, provides leg clearance, aligns both markers, and highlights the selected interval. The historical pilot's visual-review artifacts are not present in this checkout.
 
 - **Acceptance criteria** — Rebuild collision edges and graphics from the same geometry after every reset. Flatten [−0.45, 0.45] plus leg clearance. Highlight the assigned zone and remove misleading central flags.
 - **Test cases** — Inspect collision edges across 100 recorded seeds. Verify marker alignment at both centers and save representative frames. Inject a bad slope and verify the check fails.
@@ -157,7 +157,7 @@ Covers EVL-01–02, VID-01–02, DEV-05, DEV-09, C05–07, R07, R09–12, and HY
 
 ### T14 · Build the frozen evaluation runner
 
-- **Status — implemented and tested with scheduled fixture episodes:** fixed 20-case schedule, disjoint seeds, frozen policy, result CSV, and single-run protection. No official evaluation has been run.
+- **Status — implemented and tested with scheduled fixture episodes.** A historical 20-case official evaluation is documented; its run artifacts are not present in this checkout.
 
 - **Acceptance criteria** — Generate a reusable shuffled schedule with 20 unique episode IDs, ten left and ten right, and recorded reset seeds disjoint from validation. The evaluate command loads the chosen checkpoint, sets ε = 0, disables gradients, and writes every trial to the EVL-02 CSV.
 - **Test cases** — Replay a test schedule twice. Check assignments, reset seeds, final observations, and all outcome flags. Reject duplicate IDs and incompatible checkpoints. Assert no replay insertion, weight updates, or omitted failures.
@@ -165,7 +165,7 @@ Covers EVL-01–02, VID-01–02, DEV-05, DEV-09, C05–07, R07, R09–12, and HY
 
 ### T15 · Capture and qualify videos
 
-- **Status — implemented and tested with generated fixture clips:** H.264 720p encoding/decoding and demo-quota selection. Actual video overlays require manual review; no policy clips exist yet.
+- **Status — implemented and tested with generated fixture clips:** H.264 720p encoding/decoding and demo-quota selection. Real policy clips and their visual-review evidence are not present in this checkout.
 
 - **Acceptance criteria** — Record H.264 MP4 at 1280 × 720 and native FPS. Preserve aspect ratio, highlight the target, and display the episode ID, side, cumulative reward, and outcome. Select five unique successes with at least two per side. Fill shortfalls with up to 25 separately labeled demo attempts using the same frozen model.
 - **Test cases** — Decode through the final frame. Test 3L/2R, 2L/3R, missing right clips, a corrupt file, duplicate IDs, and exhausted attempts. Verify the demo command leaves evaluation rows and metrics unchanged. Save metadata, backups, and the summary.
@@ -181,7 +181,7 @@ Covers EVL-01–02, VID-01–02, DEV-05, DEV-09, C05–07, R07, R09–12, and HY
 
 ### T17 · Export verified evidence
 
-- **Status — implemented and tested on synthetic run data:** CSV consistency gate, rolling return/rate plots, outcome matrix, Markdown, JSON, PNG, and PDF. No real-run report has been generated.
+- **Status — implemented and tested on synthetic run data:** CSV consistency gate, rolling return/rate plots, outcome matrix, Markdown, JSON, PNG, and PDF. Historical report results are documented, but their run artifacts are not present in this checkout.
 
 - **Acceptance criteria** — The report command generates reward curves with a trailing 100-episode mean and ±1 population SD, six rolling rates, outcome counts and heatmap, and the evaluation statistics. Save 300 DPI PNG and PDF figures, Markdown summaries, and presentation JSON linked to the run and checkpoint.
 - **Test cases** — Check a constant-return fixture has zero SD. Open both plot formats. Recompute mean return, return SD, and episode length. Reject inconsistent run IDs and missing figures. Rehearse the full evaluation-to-report pipeline with test data.
@@ -193,18 +193,21 @@ Covers TEM-01, PRS-01, DEV-10, DRL-02, R02, R09, and R12. The following commits 
 
 ### T18 · Train and freeze the baseline
 
+- **Status — completed historically:** the documented airborne run completed 3,000 episodes and selected a frozen checkpoint. The checkpoint and run directory are not present in this checkout.
 - **Acceptance criteria** — Run the approved airborne configuration after P3 and P4 pass. Record throughput and estimated remaining time at episode 100, or explain any earlier stop. Save the run ID, revision, budget consumed, stop reason, and validation record that selected the frozen model.
 - **Test cases** — Compare the run manifest with the approved settings. Restore the best checkpoint and verify the validation ranking. If no valid checkpoint exists, report the blocker and do not consume the official schedule.
 - **Commit** — `docs(training): record baseline run and checkpoint selection`
 
 ### T19 · Run the official evaluation
 
+- **Status — completed historically:** a frozen 20-case evaluation with 1 target success is documented; raw files are unavailable in this checkout for re-verification.
 - **Acceptance criteria** — Run the frozen checkpoint once on the 20 scheduled cases. Preserve every result, verify both row totals, and select the five clips. Label supplemental demos and disclose any shortfall. Keep additional recordings outside all official statistics.
 - **Test cases** — Match each result to its scheduled ID, target, seed, and checkpoint. Verify the two matching cells equal total successes. Confirm plots and selected clips are readable and that overlay results match their source records. Log technical failures rather than replacing poor outcomes.
 - **Commit** — `docs(evaluation): publish verified airborne results and video index`
 
 ### T20 · Prepare and rehearse the presentation
 
+- **Status — documentation is in progress; final rehearsal remains outstanding.** Keep all reported figures tied to historical evidence and distinguish them from unrun experiments.
 - **Acceptance criteria** — Update the [README](../README.md), [study guide](algorithm.md), and [presentation](presentation.md) with verified commands and results. Explain target selection, the wrapper chain, Bellman updates, and the difference between safe landing and correct targeting. Show five successes across both zones. Separate limitations and future work from achieved results.
 - **Test cases** — Trace every number to its run and CSV. Rehearse the five videos and plots locally. Verify the main talk works without a live demo. State incomplete evidence explicitly.
 - **Commit** — `docs(presentation): finalize the airborne project walkthrough`

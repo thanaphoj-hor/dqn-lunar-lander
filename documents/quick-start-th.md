@@ -1,4 +1,4 @@
-# คู่มือรัน DQN LunarLander
+# คู่มือเริ่มต้นใช้งาน DQN LunarLander
 
 ใช้ Terminal บน macOS หรือ PyCharm จากโฟลเดอร์ที่มี `main.py` และ `pyproject.toml` ทุกครั้งที่เปิด Terminal ใหม่ ให้เข้าโฟลเดอร์โปรเจกต์ก่อน
 
@@ -20,15 +20,18 @@ Viewer จะรอ checkpoint แรก ปกติที่ episode 50 แล
 |---|---|
 | `uv run poe start --max-episodes 100` | ทดลองสั้น |
 | `uv run poe start --no-browser` | เปิดบริการและพิมพ์ URL โดยไม่เปิดแท็บ |
-| `uv run poe start --config-dir experiments/b-target-relative-42/configs --precision` | เริ่มเทรนใหม่ด้วย config ของ B และเปิด Precision |
+| `uv run poe start --precision` | เริ่มเทรนด้วย config ปัจจุบันและเปิด Precision |
 | `uv run poe start --resume "$RUN" --config-dir "$RUN/configs"` | เทรนต่อพร้อมดูสด หลังตั้งตัวแปร RUN |
 
-## ดูโมเดล B ที่เทรนแล้ว
+## ดูโมเดลที่บันทึกไว้แล้ว
+
+กำหนด `$RUN` เป็นโฟลเดอร์ run ที่มีอยู่จริงก่อนใช้งานตัวอย่างด้านล่าง
 
 ถ้า [Live Viewer](http://127.0.0.1:8765) และ [TensorBoard](http://localhost:6006) เปิดอยู่ เข้าเว็บได้เลย ถ้ายังไม่ได้เปิด ให้รันคนละ Terminal
 
 ```sh
-uv run poe watch --web --run-dir experiments/b-target-relative-42 --checkpoint best
+RUN=experiments/your-run-id
+uv run poe watch --web --run-dir "$RUN" --checkpoint best
 ```
 
 ```sh
@@ -69,10 +72,11 @@ uv run poe tensorboard
 ### ทดลองลงตรงกลางด้วยสองขาพร้อมกัน
 
 ```sh
-uv run poe train --config-dir experiments/b-target-relative-42/configs --precision
+RUN=experiments/your-run-id
+uv run poe train --config-dir "$RUN/configs" --precision
 ```
 
-เริ่มเทรนใหม่ด้วย config ของ B และเปิดโหมดความแม่นยำ หากไม่มี run B ให้ใช้ `uv run poe train --precision` กับ YAML ปัจจุบัน วัดระยะจากกึ่งกลางโซนที่ได้รับ ±0.05 ทั้งตอนแตะครั้งแรกและหยุดนิ่ง ขาทั้งสองต้องสัมผัสพื้นใน step แรกที่แตะ ถ้าลงปลอดภัยและครบเงื่อนไขได้เพิ่ม 50 ถ้าลงในโซนแต่ไม่ครบจะหัก 50 ลงผิดโซนยังหัก 100 ตามเดิม ดู `Training/Precision_Adjustment` ใน TensorBoard และใช้ config ของ run ใหม่เมื่อประเมิน
+เริ่มเทรนใหม่จาก config ที่ระบุและเปิดโหมดความแม่นยำ วัดระยะจากกึ่งกลางโซนที่ได้รับ ±0.05 ทั้งตอนแตะครั้งแรกและหยุดนิ่ง ขาทั้งสองต้องสัมผัสพื้นใน step แรกที่แตะ ถ้าลงปลอดภัยและครบเงื่อนไขได้เพิ่ม 50 ถ้าลงในโซนแต่ไม่ครบจะหัก 50 ลงผิดโซนยังหัก 100 ตามเดิม ดู `Training/Precision_Adjustment` ใน TensorBoard และใช้ config snapshot ของ run เมื่อประเมิน
 
 ### เลือกรูปแบบการทดลอง
 
@@ -85,7 +89,7 @@ uv run poe train --config-dir experiments/b-target-relative-42/configs --precisi
 | C | `original` | `true` | 10 |
 | B+C | `target_relative` | `true` | 10 |
 
-ชื่อ run เป็นป้ายกำกับเท่านั้น ถ้าต้องการเทรน B ซ้ำบนเครื่องที่มี run เดิม ใช้ `uv run poe train --config-dir experiments/b-target-relative-42/configs` ได้เลย
+ชื่อ run เป็นป้ายกำกับเท่านั้น เริ่มแต่ละ configuration ใน run directory แยกกัน และใช้ config snapshot ของ run นั้นเมื่อต้องการ resume หรือประเมินซ้ำ
 
 | ตัวอย่าง | ผลลัพธ์ |
 |---|---|
@@ -95,7 +99,7 @@ uv run poe train --config-dir experiments/b-target-relative-42/configs --precisi
 | `uv run poe train --config-dir configs --output-dir experiments` | ระบุโฟลเดอร์ config และที่เก็บ run |
 | `uv run poe environment --config-dir configs` | ตรวจ environment ของ config ที่เลือก |
 
-ค่าเริ่มต้นจำกัด 3,000 episodes หรือ 90 นาที รวม validation และเวลาก่อน resume คำสั่ง train จะรอให้คิวคลิป Best เสร็จก่อนออก
+งบของ run ใหม่เป็นไปตาม `configs/training.yaml` และการตั้งค่า command line; ตรวจ config snapshot ทุกครั้ง คำสั่ง train จะรอให้คิวคลิป Best เสร็จก่อนออก
 
 ## Viewer และ TensorBoard
 
@@ -107,7 +111,7 @@ uv run poe train --config-dir experiments/b-target-relative-42/configs --precisi
 | `uv run poe watch --checkpoint latest --speed 4 --episodes 10` | ดู 10 เที่ยวที่ความเร็ว 4 เท่า |
 | `uv run poe watch --checkpoint best --speed 2` | ดูโมเดลที่ดีที่สุดจาก validation |
 | `uv run main.py tensorboard --port 6007` | เปิดทุก run ที่มี event files ที่ [6007](http://localhost:6007) |
-| `uv run tensorboard --logdir experiments/b-target-relative-42/logs/tensorboard --port 6008` | เปิดเฉพาะ B ที่ [6008](http://localhost:6008) |
+| `uv run tensorboard --logdir "$RUN/logs/tensorboard" --port 6008` | เปิด TensorBoard เฉพาะ run ที่เลือก ที่ [6008](http://localhost:6008) |
 
 ถ้าพอร์ตถูกใช้อยู่ Viewer จะเลือกพอร์ตว่างให้อัตโนมัติ เปิด URL ที่แสดงหลังคำว่า Open ใน Terminal ของรอบนั้น ปิดเซิร์ฟเวอร์ด้วย Ctrl+C การปิดแท็บอย่างเดียวจะยังคงใช้พอร์ตอยู่
 
@@ -117,7 +121,7 @@ Viewer ลองบินด้วยโมเดลที่บันทึก�
 
 ### เล่นย้อนหลังจาก Flight history
 
-1. เปิด `uv run poe watch --web --run-dir experiments/b-target-relative-42` แล้วเข้า URL ใน Terminal
+1. เปิด `uv run poe watch --web --run-dir "$RUN"` แล้วเข้า URL ใน Terminal
 2. เลือก Training เพื่อดูเที่ยวที่เทรนจริง หรือ Live previews เพื่อดูเที่ยวที่ Viewer เล่นจบ เลือก Best reward first, Worst reward first หรือ Newest first ได้ คะแนนใช้ Total Reward ต่อเที่ยวและแสดงครั้งละ 50 รายการ
 3. กรองฝั่งซ้าย/ขวา ผลการลงจอด หรือค้นหาเลข episode แล้วกดรายการเพื่อเล่นย้อนหลัง กดรายการเดิมเพื่อเล่นซ้ำ หรือกด Return to live เพื่อกลับไปดูสด
 4. ดู ACTION บนภาพ 0 คือไม่จุดเครื่องยนต์, 1 เครื่องยนต์ซ้าย, 2 เครื่องยนต์หลัก, 3 เครื่องยนต์ขวา ใช้ 1x เพื่อดูทีละ step ตามความเร็วปกติ
@@ -129,7 +133,7 @@ Viewer ลองบินด้วยโมเดลที่บันทึก�
 ตั้งตัวแปรนี้ใน Terminal ที่จะรันคำสั่งด้านล่าง เปลี่ยน path ให้ตรงกับงานที่ต้องการ โดยเฉพาะก่อนประเมินจริง
 
 ```sh
-RUN=experiments/b-target-relative-42
+RUN=experiments/your-run-id
 uv run poe config --config-dir "$RUN/configs" --snapshot "$RUN"
 ```
 
