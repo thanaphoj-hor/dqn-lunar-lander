@@ -1,5 +1,7 @@
 # dqn-lunar-lander
 
+[Quick command guide in Thai](documents/lazy-guidelin.md) covers setup, training, live viewing, evaluation and reports.
+
 ## Project overview
 
 Can a lander follow a randomly assigned target while landing safely? This solo DRL course project implements and evaluates a standard DQN agent for landing in either the left or right zone.
