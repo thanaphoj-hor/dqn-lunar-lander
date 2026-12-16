@@ -66,6 +66,9 @@ def test_safe_target_landing_includes_float32_endpoints(evaluator, left_context)
     assert decision.target_success
     assert decision.safe_landing
     assert not decision.wrong_zone_landing
+    assert type(decision.target_success) is bool
+    assert type(decision.safe_landing) is bool
+    assert type(decision.wrong_zone_landing) is bool
     assert decision.reward_adjustment == 200
 
 

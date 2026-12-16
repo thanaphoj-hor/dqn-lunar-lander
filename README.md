@@ -56,7 +56,7 @@ uv run poe check
 | `uv run poe test` | Run pytest under tests/ |
 | `uv run poe smoke` | Check the original Gymnasium environment |
 | `uv run poe check` | Run lint, config, environment preflight, tests, and smoke in order, stopping at first failure |
-| `uv run poe train --max-episodes 100` | Train a bounded run (default config limit: 1,000 episodes / 90 minutes) |
+| `uv run poe train --max-episodes 100` | Train a bounded run (default config limit: 3,000 episodes / 90 minutes) |
 | `uv run python -m dqn_lunar_lander.training --resume experiments/<run-id>` | Resume the latest checkpoint in an existing run |
 | `uv run python -m dqn_lunar_lander.evaluation --run-dir experiments/<run-id> --record-videos` | Run the fixed 20-case evaluation and record clips |
 | `uv run python -m dqn_lunar_lander.evaluation.record --run-dir experiments/<run-id>` | Fill missing clip quotas using separate demos (up to 25 attempts) |
@@ -83,7 +83,7 @@ Append `target_x` at index 8 to form a nine-element float32 observation. Use two
 
 ## Configuration guide
 
-Run `uv run poe config` from the repository root. The six files implement the [approved baseline](documents/hyperparameters.md) with a limit of 1,000 episodes or 90 minutes including validation, whichever comes first.
+Run `uv run poe config` from the repository root. The six files implement the [approved baseline](documents/hyperparameters.md) with a limit of 3,000 episodes or 90 minutes including validation, whichever comes first.
 
 | File | Settings |
 |---|---|

@@ -53,9 +53,9 @@ class LandingEvaluator:
         assigned_low, assigned_high = (
             np.float32(bound) for bound in context.zone_bounds
         )
-        in_assigned_zone = assigned_low <= x <= assigned_high
+        in_assigned_zone = bool(assigned_low <= x <= assigned_high)
         safe = self._is_safe(facts)
-        target_success = safe and in_assigned_zone
+        target_success = bool(safe and in_assigned_zone)
         wrong_zone = not in_assigned_zone
 
         if safe and self._in_zone(x, self._config.left_center):
@@ -88,7 +88,7 @@ class LandingEvaluator:
     def _is_safe(self, facts: LandingFacts) -> bool:
         angle_limit = np.float32(np.deg2rad(self._config.max_tilt_degrees))
         velocity_limit = np.float32(self._config.max_abs_velocity)
-        return (
+        return bool(
             facts.left_contact
             and facts.right_contact
             and abs(np.float32(facts.angle)) <= angle_limit

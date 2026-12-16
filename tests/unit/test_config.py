@@ -42,7 +42,7 @@ def test_approved_hyperparameters(baseline):
         train.validate_every_episodes,
         train.patience_checks,
     ) == (20, 50, 10)
-    assert (train.max_episodes, train.max_minutes, train.master_seed) == (1000, 90, 42)
+    assert (train.max_episodes, train.max_minutes, train.master_seed) == (3000, 90, 42)
     assert (
         train.warnings.safe_target_gap_pp,
         train.warnings.side_gap_pp,

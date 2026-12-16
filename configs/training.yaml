@@ -1,5 +1,5 @@
 master_seed: 42
-max_episodes: 1000
+max_episodes: 3000
 max_minutes: 90  # Includes validation and previous elapsed time on resume.
 epsilon_schedule: linear
 epsilon_start: 1.0

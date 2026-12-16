@@ -95,7 +95,7 @@ def test_config_cli(configs, tmp_path):
         str(run),
     ]
     result = subprocess.run(cmd, check=True, capture_output=True, text=True)
-    assert "1000 episodes / 90 minutes" in result.stdout
+    assert "3000 episodes / 90 minutes" in result.stdout
     (configs / "training.yaml").write_text("max_minutes: 0")
     result = subprocess.run(cmd, check=False, capture_output=True, text=True)
     assert result.returncode == 2
