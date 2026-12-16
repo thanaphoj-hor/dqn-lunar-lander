@@ -1,11 +1,16 @@
-codec: h264
-container: mp4
-width: 1280
-height: 720
-fps: native
-preserve_aspect_ratio: true
-overlay: presentation
-required_clips: 5
-min_left: 2
-min_right: 2
-max_extra_attempts: 25
+# Defaults in comments refer to the checked-in baseline configuration.
+
+# Encoding and dimensions
+codec: h264  # Default: h264.
+container: mp4  # Default: mp4.
+width: 1280  # Default: 1280 pixels.
+height: 720  # Default: 720 pixels.
+fps: native  # Default: native environment render rate.
+preserve_aspect_ratio: true  # Default: true.
+overlay: presentation  # Default: presentation annotations.
+
+# Clip selection
+required_clips: 5  # Default: 5 successful clips total.
+min_left: 2  # Default: at least 2 left-target clips.
+min_right: 2  # Default: at least 2 right-target clips.
+max_extra_attempts: 25  # Default: 25 additional attempts to fill missing clips.

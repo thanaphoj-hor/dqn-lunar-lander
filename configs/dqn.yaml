@@ -1,16 +1,25 @@
-algorithm: dqn
-input_dim: 9
-hidden_layers: [128, 128]
-output_dim: 4
-activation: relu
-optimizer: adam
-loss: smooth_l1
-loss_beta: 1.0
-learning_rate: 0.0005
-gamma: 0.99
-replay_capacity: 100000
-batch_size: 64
-warmup_steps: 5000
-update_every_steps: 4
-target_copy_every_updates: 500
-max_grad_norm: 10.0
+# Defaults in comments refer to the checked-in baseline configuration.
+
+# Algorithm
+algorithm: double_dqn  # Default: dqn; or double_dqn for Double DQN.
+
+# Network
+input_dim: 9  # Default: 9; resolved from the enabled observation features.
+hidden_layers: [128, 128]  # Default: [128, 128].
+output_dim: 4  # Default: 4; one output per discrete action.
+activation: relu  # Default: relu.
+
+# Learning
+optimizer: adam  # Default: adam.
+loss: smooth_l1  # Default: smooth_l1.
+loss_beta: 1.0  # Default: 1.0.
+learning_rate: 0.0005  # Default: 0.0005.
+gamma: 0.99  # Default: 0.99.
+max_grad_norm: 10.0  # Default: 10.0.
+
+# Experience replay and target network
+replay_capacity: 100000  # Default: 100000 transitions.
+batch_size: 64  # Default: 64 transitions per update.
+warmup_steps: 5000  # Default: 5000 steps before learning and epsilon decay.
+update_every_steps: 4  # Default: update every 4 environment steps.
+target_copy_every_updates: 500  # Default: copy target weights every 500 updates.

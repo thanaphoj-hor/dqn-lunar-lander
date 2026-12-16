@@ -1,13 +1,22 @@
-enabled: false
-start_x: 0.0
-takeoff_height_gain: 0.10
-takeoff_consecutive_steps: 5
-include_takeoff_progress: true
-pre_takeoff_sleep_reward: 0.0
-takeoff_bonus: 10.0
-stationary_penalty_per_step: -1.0
-center_height_ratio: 0.75
-center_height_bonus: 50.0
-height_progress_reward_scale: 200.0
-max_altitude_ratio: 0.8
-high_altitude_penalty_per_step: -1.0
+# Defaults in comments refer to the checked-in baseline configuration.
+
+# Mode and spawn
+enabled: false  # Default: false; Extra B is opt-in.
+start_x: 0.0  # Default: 0.0 normalized x.
+include_takeoff_progress: true  # Default: true; append progress to observations when enabled.
+
+# Takeoff detection and reward
+takeoff_height_gain: 0.10  # Default: 0.10 normalized height above spawn.
+takeoff_consecutive_steps: 5  # Default: 5 consecutive qualifying steps.
+pre_takeoff_sleep_reward: 0.0  # Default: 0.0; replace sleep reward before takeoff.
+takeoff_bonus: 10.0  # Default: 10.0 once takeoff is confirmed.
+stationary_penalty_per_step: -1.0  # Default config: -1.0; schema fallback if omitted: -0.1.
+
+# Center-height rewards
+center_height_ratio: 0.75  # Default: 0.75 of the ground-to-map-top height.
+center_height_bonus: 50.0  # Default: 50.0 once the center-height target is reached.
+height_progress_reward_scale: 200.0  # Default: 200.0 per unit of new normalized height in the center area.
+
+# High-altitude limit
+max_altitude_ratio: 0.8  # Default: 0.8 of the ground-to-map-top height.
+high_altitude_penalty_per_step: -1.0  # Default: -1.0 per airborne step above the limit.

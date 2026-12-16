@@ -1,10 +1,14 @@
-shaping: original  # B: set to target_relative to shift the position potential.
-success_bonus: 200.0
-# Applied once to a non-crash landing outside the assigned zone, even if unsafe.
-wrong_zone_adjustment: -100.0
+# Defaults in comments refer to the checked-in baseline configuration.
 
-# Opt in with "train --precision" or enable here for a new experiment.
-precision_enabled: false
-center_tolerance: 0.05
-precision_bonus: 50.0
-precision_penalty: -50.0
+# Position shaping
+shaping: original  # Default: original; target_relative enables B shaping.
+
+# Landing adjustments
+success_bonus: 200.0  # Default: 200.0 for a safe landing inside the assigned zone.
+wrong_zone_adjustment: -100.0  # Default: -100.0 for a non-crash landing outside the assigned zone.
+
+# Precision landing (opt-in with train --precision)
+precision_enabled: false  # Default: false.
+center_tolerance: 0.05  # Default: 0.05 normalized x from the assigned center.
+precision_bonus: 50.0  # Default: 50.0 for a qualifying centered landing.
+precision_penalty: -50.0  # Default: -50.0 for an in-zone landing missing precision conditions.

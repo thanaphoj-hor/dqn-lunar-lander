@@ -1,15 +1,24 @@
-env_id: LunarLander-v3
-start_mode: air
-terrain: flat
-action_count: 4
-relative_x: false  # C: automatically append target_x - x and expand DQN input.
-features: [x, y, vx, vy, angle, angular_velocity, left_contact, right_contact, target_x]
-left_center: -0.30
-right_center: 0.30
-zone_width: 0.30
-left_probability: 0.5
-max_tilt_degrees: 10.0
-max_abs_velocity: 0.10  # Each of vx, vy and angular velocity in observation units.
-max_episode_steps: 1000  # Gymnasium's default per-episode TimeLimit.
-horizontal_exit_limit: 1.0
-terrain_check_seeds: 100
+# Defaults in comments refer to the checked-in baseline configuration.
+
+# Environment
+env_id: LunarLander-v3  # Default: LunarLander-v3.
+start_mode: air  # Default: air; Extra B uses ground starts.
+terrain: flat  # Default: flat.
+action_count: 4  # Default: 4 discrete actions.
+max_episode_steps: 1500  # Default: 1000 steps per episode (Gymnasium TimeLimit).
+horizontal_exit_limit: 1.0  # Default: 1.0; horizontal exit boundary.
+
+# Observation
+relative_x: false  # Default: false; true appends target_x - x and expands DQN input.
+features: [x, y, vx, vy, angle, angular_velocity, left_contact, right_contact, target_x]  # Default: this ordered 9-feature baseline.
+max_abs_velocity: 0.10  # Default: 0.10; limit for vx, vy, and angular velocity in observation units.
+
+# Target pads and assignment
+left_center: -0.30  # Default: -0.30 normalized x.
+right_center: 0.30  # Default: 0.30 normalized x.
+zone_width: 0.30  # Default: 0.30 normalized x.
+left_probability: 0.5  # Default: 0.5; fixed by the schema.
+
+# Landing safety and checks
+max_tilt_degrees: 10.0  # Default: 10.0 degrees.
+terrain_check_seeds: 100  # Default: 100 planned terrain-check seeds.

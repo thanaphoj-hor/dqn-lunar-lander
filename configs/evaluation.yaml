@@ -1,6 +1,10 @@
-# Official trials only. Use a separate named seed stream for validation.
-episodes: 20
-left_episodes: 10
-right_episodes: 10
-epsilon: 0.0
-schedule_file: evaluation_schedule.csv
+# Official evaluation uses a separate seed stream from validation.
+
+# Trial quotas
+episodes: 20  # Default: 20 official trials.
+left_episodes: 10  # Default: 10 left-target trials.
+right_episodes: 10  # Default: 10 right-target trials.
+
+# Policy and schedule
+epsilon: 0.0  # Default: 0.0; greedy actions only.
+schedule_file: evaluation_schedule.csv  # Default: evaluation_schedule.csv.
