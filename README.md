@@ -68,6 +68,31 @@ The application commands below also work through `main.py` by replacing `uv run 
 
 Training and evaluation always display live episode progress and save it to the task log.
 
+## Live checkpoint viewer
+
+Start training with `uv run poe train`. In another terminal run `uv run poe watch` for the newest experiment, or select a saved run explicitly.
+
+```sh
+uv run main.py watch --run-dir experiments/b-target-relative-42 --checkpoint best
+uv run poe watch --web --port 8765
+```
+
+Open [the local viewer](http://127.0.0.1:8765) in browser mode. Desktop mode uses Pygame. The viewer stays on the selected run and checks for a newer checkpoint between flights. It waits for the first save when necessary. Select `--checkpoint latest` (default) to follow periodic saves or `--checkpoint best` to follow validation improvements. Use `--speed 4` to advance four simulation steps per frame.
+
+| Controls | Action |
+|---|---|
+| Space | Pause or resume |
+| N | Skip to the next flight |
+| 1 / 2 / 4 | Select playback speed |
+| B / L | Start a new flight with best or latest weights |
+| Esc | Close the viewer or stop the local viewer server |
+
+The viewer runs a separate greedy policy with paired left/right targets and diagnostic seeds outside the official and validation schedules. The counters include only completed preview flights and reset when the loaded checkpoint changes. Skipping a flight does not count as failure. Training continues independently.
+
+### Best-checkpoint clips
+
+Each time CLI training saves a new best model, a separate CPU worker records two MP4s in `experiments/<run-id>/videos/progress/`. Both sides use the same fixed preview seed across checkpoints. The clips include failures and are excluded from official results and submission quotas. Encoding uses additional CPU and disk space. The training command waits for queued videos before exiting. Use `uv run poe train --no-record-best` to disable recording.
+
 ## TensorBoard
 
 Run `uv run poe tensorboard` or `uv run main.py tensorboard` from the project root. Open [localhost:6006](http://localhost:6006) and select runs in the sidebar. Both commands scan `experiments/` recursively for event files, including `<run-id>/logs/tensorboard/`. CSV-only runs have no TensorBoard curves. Use `--port 6007` if needed. Stop the server with Ctrl+C.
@@ -77,6 +102,7 @@ Run `uv run poe tensorboard` or `uv run main.py tensorboard` from the project ro
 | Command | Purpose |
 |---|---|
 | `uv run poe --help` | List available tasks |
+| `uv run poe watch` | Watch independent flights using the latest checkpoint |
 | `uv run poe tensorboard` | Compare all experiment runs with TensorBoard events |
 | `uv run poe lint` | Run Ruff, including a maximum McCabe complexity of 8 per function |
 | `uv run poe config` | Validate all six configuration files |

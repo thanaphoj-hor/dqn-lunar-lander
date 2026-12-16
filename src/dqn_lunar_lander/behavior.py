@@ -4,7 +4,7 @@ import argparse
 import csv
 import json
 from collections import Counter
-from itertools import count, islice
+from itertools import islice
 from pathlib import Path
 from statistics import fmean
 
@@ -18,7 +18,7 @@ from .env.landing import landing_outcome
 from .evaluation.metrics import parse_flag
 from .evaluation.runner import EvaluationRunner
 from .training.run_directory import RunDirectory
-from .training.schedules import read_episode_schedule
+from .training.schedules import diagnostic_seeds
 
 
 def _category(row, x, geometry):
@@ -103,20 +103,6 @@ def trial(env, agent, geometry, side, seed):
             }
 
 
-def _probe_seeds(run, config, pairs):
-    logs = run.path / "logs"
-    excluded = {
-        case.reset_seed
-        for case in read_episode_schedule(logs / config.evaluation.schedule_file)
-    }
-    excluded.update(
-        case["reset_seed"]
-        for case in json.loads((logs / "validation_schedule.json").read_text())
-    )
-    available = (seed for seed in count(80100) if seed not in excluded)
-    return islice(available, pairs)
-
-
 def probe(run, config, pairs):
     env = EnvironmentFactory(config).create("test")
     results = []
@@ -134,7 +120,7 @@ def probe(run, config, pairs):
             config, env, agent, run, run.path / "checkpoints/best.pt"
         )
         digest = runner.restore_agent()
-        for seed in _probe_seeds(run, config, pairs):
+        for seed in islice(diagnostic_seeds(run, config), pairs):
             left = trial(env, agent, config.environment, TargetSide.LEFT, seed)
             right = trial(env, agent, config.environment, TargetSide.RIGHT, seed)
             results.append(

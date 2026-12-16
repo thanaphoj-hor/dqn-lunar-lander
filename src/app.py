@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 COMMANDS = {
     "config": ("config", "Validate the YAML configuration"),
     "environment": ("env.check", "Check the wrapped environment"),
+    "watch": ("viewer", "Watch live checkpoint previews"),
     "train": ("training", "Train or resume a DQN agent"),
     "evaluate": ("evaluation", "Evaluate a frozen checkpoint"),
     "analyze": ("behavior", "Inspect landing positions and target sensitivity"),

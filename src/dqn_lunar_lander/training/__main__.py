@@ -7,6 +7,7 @@ from dqn_lunar_lander.agent import DQNAgent, ReplayBuffer
 from dqn_lunar_lander.config import ConfigManager
 from dqn_lunar_lander.config.logging import configure_progress
 from dqn_lunar_lander.env import EnvironmentFactory, RunMode
+from dqn_lunar_lander.viewer.recording import BestRecorder
 
 from .run_directory import RunDirectory
 from .trainer import Trainer
@@ -32,6 +33,7 @@ def run_training(
     resume: Path | None,
     max_episodes: int | None,
     device: str,
+    record_best: bool = True,
 ) -> None:
     config = ConfigManager.load(config_directory)
     _preflight(config)
@@ -66,6 +68,7 @@ def run_training(
         training_environment.close()
         raise
 
+    recorder = BestRecorder(run_directory.path) if record_best else None
     try:
         agent = DQNAgent.from_environment(
             training_environment,
@@ -89,6 +92,7 @@ def run_training(
             replay,
             run_directory,
             max_episodes=max_episodes,
+            on_best=recorder.submit if recorder else None,
         )
         if resume is not None:
             trainer.resume(run_directory.path / "checkpoints" / "latest.pt")
@@ -97,6 +101,9 @@ def run_training(
         training_environment.close()
         validation_environment.close()
         raise
+    finally:
+        if recorder:
+            recorder.close()
 
     print(
         f"Run {result.run_id}: {result.episodes} episodes, "
@@ -121,6 +128,11 @@ def main() -> None:
         choices=("cpu", "cuda"),
         default="cuda" if torch.cuda.is_available() else "cpu",
     )
+    parser.add_argument(
+        "--no-record-best",
+        action="store_true",
+        help="Skip automatic left/right checkpoint previews",
+    )
     arguments = parser.parse_args()
     configure_progress()
     run_training(
@@ -130,6 +142,7 @@ def main() -> None:
         resume=arguments.resume,
         max_episodes=arguments.max_episodes,
         device=arguments.device,
+        record_best=not arguments.no_record_best,
     )
 
 

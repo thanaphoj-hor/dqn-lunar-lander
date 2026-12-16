@@ -42,7 +42,7 @@ class VideoRecorder:
             codec="libx264",
             quality=8,
             macro_block_size=1,
-            ffmpeg_params=["-pix_fmt", "yuv420p"],
+            pixelformat="yuv420p",
         )
         self._closed = False
         self._last_frame: np.ndarray | None = None
@@ -87,7 +87,13 @@ class VideoRecorder:
             font=font,
         )
         draw.text((28, 90), f"Outcome: {outcome}", fill="white", font=font)
-        self._last_frame = np.asarray(canvas)
+        self.write_frame(np.asarray(canvas))
+
+    def write_frame(self, frame: np.ndarray) -> None:
+        """Append a fully composed RGB frame at presentation size."""
+        if frame.shape != (720, 1280, 3) or frame.dtype != np.uint8:
+            raise ValueError("expected a 1280 x 720 uint8 RGB frame")
+        self._last_frame = frame
         self._writer.append_data(self._last_frame)
 
     def repeat_last_frame(self, count: int) -> None:

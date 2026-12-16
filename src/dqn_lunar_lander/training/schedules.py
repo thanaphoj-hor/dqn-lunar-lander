@@ -1,6 +1,7 @@
 import csv
 import json
 import re
+from itertools import count
 from pathlib import Path
 
 import numpy as np
@@ -128,3 +129,16 @@ def write_validation_schedule(
         encoding="utf-8",
     )
     run.update_manifest(validation_schedule=filename)
+
+
+def diagnostic_seeds(run: RunDirectory, config: ProjectConfig):
+    logs = run.path / "logs"
+    excluded = {
+        case.reset_seed
+        for case in read_episode_schedule(logs / config.evaluation.schedule_file)
+    }
+    excluded.update(
+        case["reset_seed"]
+        for case in json.loads((logs / "validation_schedule.json").read_text())
+    )
+    return (seed for seed in count(80100) if seed not in excluded)

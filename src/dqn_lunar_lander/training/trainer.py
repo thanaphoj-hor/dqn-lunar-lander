@@ -1,5 +1,6 @@
 import time
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -43,7 +44,9 @@ class Trainer:
         *,
         max_episodes: int | None = None,
         tensorboard: bool = True,
+        on_best: Callable | None = None,
     ):
+        self.on_best = on_best
         self.config = config
         self.training_environment = training_environment
         self.validation_environment = validation_environment
@@ -314,6 +317,8 @@ class Trainer:
                 best_validation_successes=successes,
                 best_validation_mean_return=mean_return,
             )
+            if self.on_best is not None:
+                self.on_best(self.completed_episodes, self.agent.online)
         if self.training_steps >= (
             self.config.dqn.warmup_steps + self.config.training.epsilon_decay_steps
         ):
