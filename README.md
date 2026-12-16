@@ -10,6 +10,7 @@ Can a lander follow a randomly assigned target while landing safely? This solo D
 
 | File | Purpose |
 |---|---|
+| [implementation-plan.md](documents/implementation-plan.md) | Phases, tasks, acceptance criteria, tests, and proposed commits |
 | [architecture.md](documents/architecture.md) | System diagrams, wrapper order, data contracts, and experiment outputs |
 | [requirement.md](documents/requirement.md) | Requirements, decisions, and future experiments |
 | [conflict.md](documents/conflict.md) | Design decisions and scoring rules |
@@ -23,6 +24,7 @@ Can a lander follow a randomly assigned target while landing safely? This solo D
 
 ## Contributor workflows
 
+- [Start here when taking over the project](ai-workflow/agent-handoff.md)
 - [Requirements, conflicts, and risks](ai-workflow/requirement-workflow.md)
 - [Development and dependencies](ai-workflow/development-workflow.md)
 - [Testing and validation](ai-workflow/testing-workflow.md)

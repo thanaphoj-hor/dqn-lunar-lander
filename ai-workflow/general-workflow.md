@@ -2,6 +2,7 @@
 
 ## Before editing
 
+When continuing a previous session, read the [agent handoff](agent-handoff.md) first.
 1. Check the repository root, current branch, and working tree with `git status --short --branch`.
 2. Read [README.md](../README.md) and the relevant [requirements](../documents/requirement.md). Follow the [requirements workflow](requirement-workflow.md) for unresolved design choices.
 3. Preserve unrelated changes. Keep future experiments separate from the approved baseline.
