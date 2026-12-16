@@ -10,6 +10,7 @@ Can a lander follow a randomly assigned target while landing safely? This solo D
 
 | File | Purpose |
 |---|---|
+| [architecture.md](documents/architecture.md) | System diagrams, wrapper order, data contracts, and experiment outputs |
 | [requirement.md](documents/requirement.md) | Requirements, decisions, and future experiments |
 | [conflict.md](documents/conflict.md) | Design decisions and scoring rules |
 | [risk_assetment.md](documents/risk_assetment.md) | Project risks and mitigation plans |
