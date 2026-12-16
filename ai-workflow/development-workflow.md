@@ -18,7 +18,7 @@ uv export --locked --no-dev --no-hashes --no-emit-project -o requirements.txt
 
 - Implement one testable behavior at a time. Keep zone selection, observations, landing checks, and reward adjustments separate. Share outcome classification across training, reporting, and video overlays.
 - For model changes, compare the observation contract with the [DQN design](../documents/algorithm.md). Save feature order and layer sizes with each checkpoint.
-- For training runs, validate configuration before launch and snapshot the six effective YAML files under `experiments/<run_id>/configs/`. Record the seed, code revision, and checkpoint path.
+- For training runs, validate configuration before launch and snapshot all seven effective YAML files under `experiments/<run_id>/configs/`. Record the seed, code revision, and checkpoint path.
 - Add regression cases and follow [testing and validation](testing-workflow.md). Update the README with commands verified against working entry points.
 - Hand a frozen checkpoint and its configuration to [evaluation](evaluation-workflow.md). Follow [general rules](general-workflow.md) for commits.
 
@@ -63,7 +63,7 @@ For non-finite values or warning triggers, automatically record the run ID, seed
 
 ## R08 run manifest
 
-Before training, validate all six effective YAML configurations with Pydantic and snapshot them in the run directory. Automatically produce the following files there.
+Before training, validate all seven effective YAML configurations with Pydantic and snapshot them in the run directory. Automatically produce the following files there.
 
 - `manifest.json` records the run ID, Git commit, working tree status, random seeds, configuration paths, and references to the evaluation schedule and checkpoints as they become available.
 - `environment_info.json` records Python and uv versions, installed dependency versions, OS, CPU architecture, accelerator type, and selected PyTorch device.

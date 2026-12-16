@@ -13,9 +13,20 @@ class EnvironmentValidationError(RuntimeError):
 
 
 class ValidationWrapper(gym.Wrapper):
-    def __init__(self, env: gym.Env, reward: RewardConfig, input_dim: int = 9):
+    def __init__(
+        self,
+        env: gym.Env,
+        reward: RewardConfig,
+        input_dim: int = 9,
+        feature_names: tuple[str, ...] | None = None,
+    ):
         self._reward = reward
+        self._feature_names = feature_names
         super().__init__(env)
+        if feature_names is not None and len(feature_names) != input_dim:
+            raise EnvironmentValidationError(
+                "observation feature metadata does not match input dimension"
+            )
         if not isinstance(self.action_space, gym.spaces.Discrete) or (
             self.action_space.n != 4 or self.action_space.start != 0
         ):
@@ -86,13 +97,25 @@ class ValidationWrapper(gym.Wrapper):
             raise EnvironmentValidationError(
                 f"{stage} observation contains non-finite values"
             )
-        if observation.size == 10 and observation[9] != observation[8] - observation[0]:
-            raise EnvironmentValidationError("relative_x must equal target_x - x")
+        self._validate_optional_features(observation)
         if observation[8] != np.float32(context.target_x):
             raise EnvironmentValidationError(
                 f"{stage} target feature {observation[8]} does not match "
                 f"episode target {np.float32(context.target_x)}"
             )
+
+    def _validate_optional_features(self, observation: np.ndarray) -> None:
+        if self._feature_names is not None and "relative_x" in self._feature_names:
+            relative_index = self._feature_names.index("relative_x")
+            if observation[relative_index] != observation[8] - observation[0]:
+                raise EnvironmentValidationError("relative_x must equal target_x - x")
+        if self._feature_names is not None and "takeoff_progress" in self._feature_names:
+            progress_index = self._feature_names.index("takeoff_progress")
+            expected_progress = np.float32(self.get_wrapper_attr("progress"))
+            if observation[progress_index] != expected_progress:
+                raise EnvironmentValidationError(
+                    "takeoff_progress does not match the extra_b takeoff state"
+                )
 
     def _validate_decision(self, decision: LandingDecision) -> None:
         adjustment = decision.reward_adjustment

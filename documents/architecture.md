@@ -6,11 +6,11 @@
 
 The central question is whether the policy follows its assigned target. Each episode has one immutable target; one landing decision is shared by reward, metrics, and video consumers. Validation selects checkpoints separately from the fixed 20-case official evaluation and supplemental demonstrations.
 
-The airborne DQN pipeline is implemented. The current wrapper chain is built by `EnvironmentFactory`; reward scoring is grouped under `env/reward/`. Ground takeoff is not supported. The documented historical baseline completed, but its run artifacts are not included in this checkout.
+The airborne DQN pipeline is implemented. The current wrapper chain is built by `EnvironmentFactory`; reward scoring is grouped under `env/reward/`. Ground takeoff is an opt-in Extra B mode with dedicated takeoff, observation, and reward modules. The documented historical baseline completed, but its run artifacts are not included in this checkout.
 
 ## Decision register
 
-All 21 design decisions are recorded. The airborne implementation follows them; optional ground takeoff and performance ablations remain future work.
+All 21 design decisions are recorded. The airborne implementation follows them; Extra B and Double DQN are implemented options whose performance ablations remain future work.
 
 ### ARC-01 · Modular architecture with selective constructor injection
 
@@ -41,8 +41,8 @@ Training, validation, evaluation, and resume use the same `ConfigManager` in `sr
 | Module | Responsibility |
 |---|---|
 | `manager.py` | Coordinate loading, validation, snapshot creation, and restoration. |
-| `loader.py` | Read the six YAML files with PyYAML safe loading. Report missing or malformed files by path. |
-| `schemas/` | Define one Pydantic model per file in `environment.py`, `reward.py`, `dqn.py`, `training.py`, `evaluation.py`, and `video.py`. |
+| `loader.py` | Read the seven YAML files with PyYAML safe loading. Report missing or malformed files by path; allow older snapshots to omit optional `extra_b.yaml`. |
+| `schemas/` | Define one Pydantic model per file in `environment.py`, `reward.py`, `dqn.py`, `extra_b.py`, `training.py`, `evaluation.py`, and `video.py`. |
 | `validator.py` | Check cross-file constraints, including zone geometry, observation features, network dimensions, and evaluation quotas. |
 | `snapshot.py` | Save the effective settings, including defaults, under the run's `configs/` directory. |
 | `checksum.py` | Write and verify per-file SHA-256 digests in `config_checksum.sha256`. |
@@ -50,13 +50,13 @@ Training, validation, evaluation, and resume use the same `ConfigManager` in `sr
 
 **New run.** Load and validate before training. Save the snapshot and its checksums before the first update. Record their paths in the run manifest.
 
-**Evaluation or resume.** Verify checksums before parsing the snapshot. Validate the six models and compare effective values with the requested mode. Allow documented evaluation changes such as ε = 0 and the fixed schedule. Reject unexpected differences in rewards, zone geometry, or feature order. Report the field and expected and actual values. Leave the original snapshot intact.
+**Evaluation or resume.** Verify checksums before parsing the snapshot. Validate the seven models and compare effective values with the requested mode. Allow documented evaluation changes such as ε = 0 and the fixed schedule. Reject unexpected differences in rewards, zone geometry, or feature order. Report the field and expected and actual values. Leave the original snapshot intact.
 
 See the [clean environment test](../ai-workflow/testing-workflow.md#r08-clean-environment-test) for acceptance cases.
 
 ### ARC-04 · Configurable environment factory with dependency injection
 
-**Implemented for airborne starts** · ENV-01, ENV-02, EXT-B, C05, R05
+**Implemented** · ENV-01, ENV-02, EXT-B, C05, R05. Ground-start behavior is opt-in and isolated in `env/extra_b/`.
 
 `EnvironmentFactory` accepts validated configuration and injectable base-environment and terrain-builder providers. Tests may supply deterministic substitutes. Each call to `create(mode, start_mode, render_mode)` builds a fresh environment, wrapper chain, episode state, and RNG state. Never share mutable episode state across instances.
 
@@ -107,7 +107,7 @@ A landing evaluator selects the configured terminal adjustment; `reward/precisio
 
 ### ARC-10 · DQN agent
 
-Use standard DQN with two independent networks, ReLU hidden layers, linear outputs, and periodic hard copies to a gradient-free target. Use Smooth L1 loss and Adam as initial training defaults. Use the same network class for training and frozen inference. Double DQN and dueling variants stay in future work.
+Use standard or Double DQN with two independent networks, ReLU hidden layers, linear outputs, and periodic hard copies to a gradient-free target. The `dqn.algorithm` setting selects the target calculation. Use Smooth L1 loss and Adam as training defaults. Use the same network class for training and frozen inference. Dueling remains future work.
 
 ### ARC-11 · Replay buffer
 
@@ -193,14 +193,15 @@ The current source layout is:
 dqn-lunar-lander/
 ├── ai-workflow/                 Contributor guides
 ├── documents/                   Requirements, decisions, risks and design
-├── configs/                     Six YAML files from DEV-08
+├── configs/                     Seven YAML files from DEV-08
 ├── src/
 │   ├── app.py                   Application command dispatch
 │   └── dqn_lunar_lander/
 │       ├── config/              Schemas, loading, snapshots and validation
 │       ├── env/                 Factory, contracts, terrain and wrappers
+│       │   ├── extra_b/         Isolated ground-takeoff state, observation and reward
 │       │   └── reward/          Landing scoring, precision and reward wrapper
-│       ├── agent/               Q-network, replay buffer and DQN updates
+│       ├── agent/               Q-network, replay buffer, DQN and Double DQN targets
 │       ├── training/            Training, monitoring and checkpoint recovery
 │       ├── evaluation/          Frozen policy, schedules and recording
 │       ├── viewer/              Desktop/browser live viewer and flight history
@@ -229,19 +230,23 @@ Use `dqn_lunar_lander` for Python imports. Task logic is shared by tests and CLI
 ```mermaid
 flowchart LR
     Base["LunarLander-v3"] --> Episode["EpisodeEnvironment"]
-    Episode --> Obs["TargetObservationWrapper"]
+    Episode -->|Extra B off| Obs["TargetObservationWrapper"]
+    Episode -->|Extra B on| Takeoff["GroundTakeoffWrapper"]
+    Takeoff --> Obs
     Obs --> Landing["LandingWrapper"]
     Landing --> Reward["reward.LandingRewardWrapper"]
-    Reward --> Check["ValidationWrapper"]
+    Reward -->|Extra B on| ExtraReward["ExtraBRewardWrapper"]
+    ExtraReward --> Check["ValidationWrapper"]
+    Reward -->|Extra B off| Check
     Check --> Runner["Training / evaluation runner"]
     Runner -->|Discrete action| Check
 ```
 
-The runner calls only the outer wrapper. Actions travel inward unchanged. `EpisodeEnvironment` chooses a scheduled target or samples one for training, then applies terrain geometry and returns the target context. `LandingWrapper` captures physics facts; the reward wrapper combines the base Gymnasium reward with selected shaping and terminal adjustments.
+The runner calls only the outer wrapper. Actions travel inward unchanged. `EpisodeEnvironment` chooses a scheduled target or samples one for training, then applies terrain geometry and returns the target context. When enabled, `GroundTakeoffWrapper` positions the lander at the configured ground start and tracks launch; `TakeoffProgressObservationWrapper` appends progress. `LandingWrapper` captures physics facts; reward wrappers combine the base Gymnasium reward with selected shaping, terminal adjustments, and the optional pre-takeoff sleep replacement.
 
 | Component | Interface | Responsibility |
 |---|---|---|
-| Environment factory | `EnvironmentFactory.create(mode, start_mode, render_mode)` | Construct a fresh discrete environment and apply the wrapper chain. Ground start is rejected. |
+| Environment factory | `EnvironmentFactory.create(mode, start_mode, render_mode)` | Construct a fresh discrete environment and apply the baseline or Extra B wrapper chain. Ground start requires Extra B to be enabled. |
 | EpisodeEnvironment | `reset(seed, options)` | Select a sampled or scheduled target, build `EpisodeContext`, and apply terrain geometry. |
 | TargetObservationWrapper | `observation(base_obs)` | Extend the declared observation space with target center and optional signed displacement. |
 | LandingWrapper | `step(action)` | Capture physics facts, call the evaluator, and attach its decision to `info`. |
@@ -342,7 +347,7 @@ Select five distinct successful videos with at least two per side. Check H.264 M
 | `videos/` with sources, selections, metadata, and summary | Recorder | Presentation and audit |
 | `plots/`, `reports/` | Verified reporting pipeline | README and presentation |
 
-Load the six YAML files using safe parsing and Pydantic. Snapshot effective values before training. Permit only documented mode differences on restore. The [evaluation workflow](../ai-workflow/evaluation-workflow.md) defines the full reporting outputs.
+Load the seven YAML files using safe parsing and Pydantic. Snapshot effective values before training. Permit only documented mode differences on restore. The [evaluation workflow](../ai-workflow/evaluation-workflow.md) defines the full reporting outputs.
 
 ## 7. Optional ground takeoff
 

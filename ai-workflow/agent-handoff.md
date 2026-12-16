@@ -22,7 +22,7 @@ uv run poe record --run-dir experiments/your-run-id
 uv run poe report --run-dir experiments/your-run-id
 ```
 
-Use the approved six YAML files as the source of truth. A short run still needs test settings that reduce warm-up/update intervals if it must exercise actual learning. Never run the official schedule before a checkpoint is frozen.
+Use the seven YAML files and the saved run snapshot as the source of truth. A short run still needs test settings that reduce warm-up/update intervals if it must exercise actual learning. Never run the official schedule before a checkpoint is frozen.
 
 ## Implementation notes
 

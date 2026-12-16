@@ -14,7 +14,7 @@ This plan is now a delivery-status record. P0–P4 are implemented; the historic
 | P3 · Training and recovery | T09–T13 | P1, P2 | Reproducible pilot and restored checkpoint |
 | P4 · Evaluation tooling | T14–T17 | P1, P3 interfaces | Dry run with verified metrics and playable video |
 | P5 · Baseline delivery | T18–T20 | P3, P4 | Frozen checkpoint, 20 trials, five clips, plots and presentation |
-| P6 · Optional ground takeoff | T21–T22 | P5 and C12 | Verified takeoff and comparison with the airborne run |
+| P6 · Optional ground takeoff | T21–T22 | P5 and C12 | Opt-in takeoff implemented; controlled comparison pending |
 
 **Original schedule (historical).** P1–P2 were prioritized on 16 December, P3–P5 on 17 December, with 18 December reserved for corrections and rehearsal. P6 was optional and deferred.
 
@@ -31,7 +31,7 @@ This plan is now a delivery-status record. P0–P4 are implemented; the historic
 
 ### T00 · Confirm the existing configuration package — complete
 
-- **Acceptance criteria** — Python 3.12, uv, six validated YAML files, independent seed streams, SHA-256 snapshots, and Poe checks are available.
+- **Acceptance criteria** — Python 3.12, uv, validated YAML configuration, independent seed streams, SHA-256 snapshots, and Poe checks are available.
 - **Test cases** — Run `uv sync --locked` and `uv run poe check`. The starting revision recorded 58 passing tests plus the original LunarLander smoke check. Repeat malformed YAML and snapshot tests after changes.
 - **Existing commit** — `03b9594 feat(config): validate six baseline YAML files and verify run snapshots`
 
@@ -216,20 +216,22 @@ Covers TEM-01, PRS-01, DEV-10, DRL-02, R02, R09, and R12. The following commits 
 
 Covers TEM-02, EXT-B, DEV-11, C08, C12, and R13. This is the optional **Phase 2** in the course-project requirements. P6 is its position in the implementation sequence.
 
-**Entry rule.** Start only if P5 is complete, time remains, and the original 20 trials include at least 14 successes overall and at least six per side. A split of 8/10 and 6/10 qualifies. A split of 9/10 and 5/10 does not. This is an internal planning threshold. Preserve the airborne submission regardless of Phase 2 results.
+**Status — implementation completed; controlled comparison remains gated.** Extra B is available through `--extra_b` and is tested separately from the airborne default. The recorded baseline is still below the internal threshold, so do not claim a course-comparison result unless P5, remaining time, and the original evaluation threshold are satisfied. Preserve the airborne submission regardless of Extra B results.
 
 ### T21 · Implement the takeoff state machine
 
+- **Status — implemented and covered by focused tests.**
 - **Acceptance criteria** — Start upright at x = 0. Suppress sleep-only completion and landing adjustments before launch. Arm landing evaluation after both legs clear the ground and height gain reaches at least 0.10 for five consecutive steps. Keep crash, exit, and time limits active.
 - **Test cases** — Test pre-launch sleep, sliding, one leg touching, four steps followed by contact, exactly five qualifying steps, descent, bounce, a crash before launch, and reset. Rerun airborne regression tests.
 - **Commit** — `feat(env): support verified ground takeoff for optional runs`
 
 ### T22 · Compare start modes
 
+- **Status — not run.** Requires controlled training and evaluation evidence.
 - **Acceptance criteria** — Use a separate ground run and frozen checkpoint. Reuse the official target and seed pairs, record changed settings, and show a successful launch and landing if achieved. Compare success rates, mean return, and mean length while retaining separate denominators.
 - **Test cases** — Match both schedules row by row. Check that the airborne artifacts remain unchanged and a ground success always follows confirmed takeoff. Document any failed or incomplete attempt.
 - **Commit** — `docs(evaluation): compare ground takeoff with airborne starts`
 
 ## Scope after delivery
 
-Keep EXT-A, elevated terrain, additional observation features, alternative rewards, larger networks, Double DQN, dueling networks, and extended evaluations in the [future work register](requirement.md). Revisit risk ratings only after recording the corresponding evidence.
+Keep EXT-A, elevated terrain, additional observation features, alternative rewards, larger networks, dueling networks, and extended evaluations in the [future work register](requirement.md). Double DQN is implemented but still needs a controlled comparison. Revisit risk ratings only after recording the corresponding evidence.

@@ -5,7 +5,7 @@ from . import ConfigError, ConfigManager
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Validate six DQN YAML files.")
+    parser = argparse.ArgumentParser(description="Validate project YAML configuration.")
     parser.add_argument("--config-dir", type=Path, default=Path("configs"))
     parser.add_argument(
         "--snapshot", type=Path, help="Compare against a saved run directory"

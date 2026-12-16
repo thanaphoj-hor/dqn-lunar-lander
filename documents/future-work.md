@@ -21,18 +21,24 @@ evidence that it improves the policy.
    the run snapshot, checkpoint, CSVs, reports, and inspected real policy
    videos together.
 
+## Implemented options to evaluate
+
+- **Ground takeoff (EXT-B):** implemented as an isolated, opt-in mode through
+  `--extra_b`, with configurable spawn, takeoff threshold, consecutive-step
+  requirement, progress observation, pre-takeoff sleep reward, one-time
+  takeoff bonus, center-height bonus, and per-step stationary-ground penalty.
+  Validate across matched runs before claiming a benefit.
+- **Double DQN:** implemented as a `dqn.algorithm` option. Compare it against
+  standard DQN with matched seeds, budgets, and evaluation cases.
+
 ## Optional implementation work
 
-- **Ground takeoff (EXT-B / Phase 2):** ground starts are currently rejected.
-  Add a takeoff state machine requiring both legs clear and at least 0.10
-  observation-height gain for five consecutive steps, then compare against
-  the airborne baseline only if the course's planning threshold is met.
 - **Observation study:** test adding `target_y`; the existing `relative_x`
   feature is already implemented, so evaluate it rather than reimplementing it.
 - **Landing and reward ablations:** compare alternate tilt/velocity thresholds,
   impact-speed crash detection, the separate unsafe-plus-wrong-zone penalty,
   and other explicitly configured shaping potentials.
-- **Algorithm ablations:** evaluate Double DQN, a dueling network, and a
+- **Algorithm ablations:** implement and evaluate a dueling network and a
   256-by-256 hidden-layer model one change at a time.
 - **Optional course tasks:** implement and evaluate the full 360-degree flip
   (EXT-A) and the elevated central launch platform.

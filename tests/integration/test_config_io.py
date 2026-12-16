@@ -7,6 +7,7 @@ import pytest
 import yaml
 
 from dqn_lunar_lander.config import ConfigError, ConfigManager
+from dqn_lunar_lander.config.checksum import checksums
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -45,8 +46,8 @@ def test_round_trip_and_drift(configs, tmp_path):
     run = tmp_path / "experiment"
     settings = ConfigManager.load(configs)
     ConfigManager.save_snapshot(settings, run)
-    assert len(list((run / "configs").glob("*.yaml"))) == 6
-    assert len((run / "config_checksum.sha256").read_text().splitlines()) == 6
+    assert len(list((run / "configs").glob("*.yaml"))) == 7
+    assert len((run / "config_checksum.sha256").read_text().splitlines()) == 7
     restored = ConfigManager.restore(run, requested=settings)
     assert restored == settings
     seeds = restored.training.seed_map()
@@ -68,6 +69,29 @@ def test_round_trip_and_drift(configs, tmp_path):
     assert ConfigManager.restore(run) == settings
 
 
+def test_legacy_six_file_snapshot_migrates_takeoff_settings(configs, tmp_path):
+    settings = ConfigManager.load(configs)
+    run = tmp_path / "legacy"
+    ConfigManager.save_snapshot(settings, run)
+    (run / "configs" / "extra_b.yaml").unlink()
+    environment = yaml.safe_load(
+        (run / "configs" / "environment.yaml").read_text(encoding="utf-8")
+    )
+    environment["takeoff_height_gain"] = 0.2
+    environment["takeoff_consecutive_steps"] = 7
+    (run / "configs" / "environment.yaml").write_text(
+        yaml.safe_dump(environment),
+        encoding="utf-8",
+    )
+    (run / "config_checksum.sha256").write_text(checksums(run), encoding="utf-8")
+
+    restored = ConfigManager.restore(run)
+
+    assert not restored.extra_b.enabled
+    assert restored.extra_b.takeoff_height_gain == 0.2
+    assert restored.extra_b.takeoff_consecutive_steps == 7
+
+
 @pytest.mark.parametrize("damage", ["tamper", "delete", "checksum"])
 def test_verify_before_loading(configs, tmp_path, damage):
     run = tmp_path / "run"
@@ -84,7 +108,8 @@ def test_verify_before_loading(configs, tmp_path, damage):
 
 def test_config_cli(configs, tmp_path):
     run = tmp_path / "run"
-    ConfigManager.save_snapshot(ConfigManager.load(configs), run)
+    settings = ConfigManager.load(configs)
+    ConfigManager.save_snapshot(settings, run)
     cmd = [
         sys.executable,
         "-m",
@@ -95,7 +120,10 @@ def test_config_cli(configs, tmp_path):
         str(run),
     ]
     result = subprocess.run(cmd, check=True, capture_output=True, text=True)
-    assert "3000 episodes / 90 minutes" in result.stdout
+    assert (
+        f"{settings.training.max_episodes} episodes / "
+        f"{settings.training.max_minutes} minutes"
+    ) in result.stdout
     (configs / "training.yaml").write_text("max_minutes: 0")
     result = subprocess.run(cmd, check=False, capture_output=True, text=True)
     assert result.returncode == 2

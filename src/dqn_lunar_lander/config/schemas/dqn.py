@@ -6,7 +6,7 @@ from .base import Probability, Settings, YamlSequence
 
 
 class DQNConfig(Settings):
-    algorithm: Literal["dqn"]
+    algorithm: Literal["dqn", "double_dqn"]
     input_dim: PositiveInt
     hidden_layers: Annotated[tuple[PositiveInt, PositiveInt], YamlSequence]
     output_dim: PositiveInt

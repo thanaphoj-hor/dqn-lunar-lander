@@ -18,11 +18,11 @@ Use this sequence for the main talk. Take any new figures from the evaluated run
 | 8. Evaluation | Historical baseline: 1/20 overall, 1/10 left, and 0/10 right; add verified reward and outcome statistics from the matching run artifacts | Explain the fixed seed and greedy policy. Each success changes the overall rate by five percentage points. |
 | 9. Video evidence | Five successful clips, two left, two right, and one either side, if the verified clips are available | Point out the highlighted target, episode ID, cumulative return, and final outcome. Use evaluation clips first. Identify any supplemental demonstrations by their demo IDs. Only the original 20 trials determine the rate. |
 | 10. Challenges and limitations | Compare safe landings with correct landings and inspect failures | Discuss whether the original center-based reward may compete with the target bonus. Distinguish hypotheses from observed failures. |
-| 11. Future work | Controlled comparisons of implemented `target_relative` shaping and `relative_x`; then optional `target_y`, Double DQN, dueling/wider networks, or ground takeoff | Change one factor at a time and reuse the same evaluation cases. See [future work](future-work.md). |
+| 11. Future work | Controlled comparisons of `target_relative`, `relative_x`, Double DQN, and Extra B ground takeoff; then optional `target_y`, dueling/wider networks | Change one factor at a time and reuse the same evaluation cases. See [future work](future-work.md). |
 
 ### Optional ground takeoff comparison (DEV-11)
 
-Treat the C12 thresholds as internal planning criteria, separate from course grading. If EXT-B succeeds, show a ground takeoff clip after slide 9. Compare airborne and ground starts side by side using the same 20 target and seed pairs. Report overall and per-side success rates, mean return, and mean episode length. Identify any differences in training budget or reward settings that affect interpretation.
+Treat the C12 thresholds as internal planning criteria, separate from course grading. Extra B is implemented as an opt-in mode; if the planning criteria are met and a controlled run succeeds, show a ground takeoff clip after slide 9. Compare airborne and ground starts side by side using the same 20 target and seed pairs. Report overall and per-side success rates, mean return, and mean episode length. Identify any differences in training budget or reward settings that affect interpretation.
 
 ## C — Optional backup for questions or extra time
 

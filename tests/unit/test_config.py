@@ -17,7 +17,14 @@ def test_approved_hyperparameters(baseline):
     env, net, train = baseline.environment, baseline.dqn, baseline.training
     assert (env.left_center, env.right_center, env.zone_width) == (-0.3, 0.3, 0.3)
     assert (env.max_tilt_degrees, env.max_abs_velocity) == (10, 0.1)
-    assert (env.takeoff_height_gain, env.takeoff_consecutive_steps) == (0.1, 5)
+    assert env.horizontal_exit_limit == 1.0
+    assert env.max_episode_steps == 1000
+    assert (
+        baseline.extra_b.enabled,
+        baseline.extra_b.start_x,
+        baseline.extra_b.takeoff_height_gain,
+        baseline.extra_b.takeoff_consecutive_steps,
+    ) == (False, 0.0, 0.1, 5)
     assert env.start_mode == "air" and env.terrain_check_seeds == 100
     assert (baseline.reward.success_bonus, baseline.reward.wrong_zone_adjustment) == (
         200,
@@ -71,8 +78,9 @@ def test_approved_hyperparameters(baseline):
         ("environment.left_probability", 0.6),
         ("environment.max_tilt_degrees", 90),
         ("environment.max_abs_velocity", 0),
+        ("environment.horizontal_exit_limit", 0),
         ("environment.terrain", "elevated"),
-        ("environment.takeoff_consecutive_steps", 0),
+        ("extra_b.takeoff_consecutive_steps", 0),
         ("reward.success_bonus", -1),
         ("reward.wrong_zone_adjustment", 0),
         ("dqn.gamma", 1.1),
@@ -123,6 +131,19 @@ def test_feature_order(baseline):
     data["environment"]["features"].reverse()
     with pytest.raises(ValidationError, match="ordered baseline"):
         ProjectConfig.model_validate(data)
+
+
+def test_extra_b_and_relative_x_extend_only_the_experiment_observation(baseline):
+    data = baseline.model_dump(mode="json")
+    data["extra_b"]["enabled"] = True
+    data["environment"]["start_mode"] = "ground"
+    data["environment"]["relative_x"] = True
+
+    config = ProjectConfig.model_validate(data)
+
+    assert config.dqn.input_dim == 11
+    assert config.feature_names[-2:] == ("relative_x", "takeoff_progress")
+    assert config.environment.features[-1] == "relative_x"
 
 
 def test_config_is_frozen(baseline):

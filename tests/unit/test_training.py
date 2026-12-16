@@ -185,7 +185,7 @@ def test_run_directory_captures_config_and_environment_details(config, tmp_path)
     manifest = json.loads((run.path / "manifest.json").read_text())
 
     assert manifest["run_id"] == "run-001"
-    assert len((run.path / "config_checksum.sha256").read_text().splitlines()) == 6
+    assert len((run.path / "config_checksum.sha256").read_text().splitlines()) == 7
     assert (run.path / "environment_info.json").exists()
     environment_info = json.loads(
         (run.path / "environment_info.json").read_text()

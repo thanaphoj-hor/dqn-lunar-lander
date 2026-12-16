@@ -8,7 +8,7 @@ Can a lander follow a randomly assigned target while landing safely? This solo D
 
 **Current status** — The historical 3,000-episode airborne baseline and its 20-case official evaluation are complete. The recorded run had 46 target successes during training and 1/20 in evaluation. Its results are summarized in [code analysis](documents/code_analysis.md); the run artifacts are not included in this checkout, so treat those numbers as historical evidence rather than a reproducible local run.
 
-See the [configuration guide](documents/project/config-guide.md) for all six YAML files. Run `uv run poe analyze --run-dir experiments/your-run-id` for the [behavior audit](documents/code_analysis.md#behavior-audit).
+See the [configuration guide](documents/project/config-guide.md) for all seven YAML files. Run `uv run poe analyze --run-dir experiments/your-run-id` for the [behavior audit](documents/code_analysis.md#behavior-audit).
 
 ## Project structure
 
@@ -16,7 +16,7 @@ See the [configuration guide](documents/project/config-guide.md) for all six YAM
 |---|---|
 | [src/dqn_lunar_lander/env/](src/dqn_lunar_lander/env/) | Episode contracts, LunarLander factory, and flat two-zone terrain |
 | [src/dqn_lunar_lander/env/reward/](src/dqn_lunar_lander/env/reward/) | Landing adjustments, precision scoring, and Gymnasium reward composition |
-| [src/dqn_lunar_lander/agent/](src/dqn_lunar_lander/agent/) | DQN policy, networks, and replay buffer |
+| [src/dqn_lunar_lander/agent/](src/dqn_lunar_lander/agent/) | DQN policy, separate Double DQN target calculation, networks, and replay buffer |
 | [src/dqn_lunar_lander/training/](src/dqn_lunar_lander/training/) | [Training loop](src/dqn_lunar_lander/training/trainer.py), [schedules](src/dqn_lunar_lander/training/schedules.py), [logs](src/dqn_lunar_lander/training/logs.py) and checkpoint recovery |
 | [src/dqn_lunar_lander/evaluation/](src/dqn_lunar_lander/evaluation/) | Frozen evaluation, video capture, and demo clip selection |
 | [src/dqn_lunar_lander/reporting/](src/dqn_lunar_lander/reporting/) | Independent metrics verification and report exports |
@@ -120,7 +120,7 @@ Run `uv run poe tensorboard` or `uv run main.py tensorboard` from the project ro
 | `uv run poe watch` | Watch independent flights using the latest checkpoint |
 | `uv run poe tensorboard` | Compare all experiment runs with TensorBoard events |
 | `uv run poe lint` | Run Ruff, including a maximum McCabe complexity of 8 per function |
-| `uv run poe config` | Validate all six configuration files |
+| `uv run poe config` | Validate all seven configuration files |
 | `uv run poe environment` | Preflight the wrapped two-zone environment |
 | `uv run poe test` | Run pytest under tests/ |
 | `uv run poe smoke` | Check the original Gymnasium environment |
@@ -149,11 +149,11 @@ Use Box2D sleep to confirm rest after ruling out crashes and horizontal exits. A
 
 ## DQN architecture
 
-The baseline appends `target_x` at index 8 to form a nine-element float32 observation. Setting `relative_x: true` appends `target_x - x` at index 9. The baseline uses two fully connected layers of 128 units each with ReLU, then four linear Q-values for no thrust, left orientation thrust, main thrust, and right orientation thrust. See [algorithm.md](documents/algorithm.md) for replay and target updates.
+The baseline appends `target_x` at index 8 to form a nine-element float32 observation. `relative_x` appends `target_x - x`; Extra B separately appends `takeoff_progress` only for ground-start runs. The input dimension resolves from the enabled feature list. Select standard or Double DQN with `dqn.algorithm`. Both use two fully connected layers of 128 units each with ReLU and four linear Q-values. See [algorithm.md](documents/algorithm.md) for replay and target updates.
 
 ## Configuration guide
 
-Run `uv run poe config` from the repository root. The six files implement the [approved baseline](documents/hyperparameters.md). The historical evaluation run used a 3,000-episode / 90-minute budget; new runs use the effective settings shown in their saved configuration snapshot. Early stopping is disabled in the baseline configuration.
+Run `uv run poe config` from the repository root. The seven files implement the [approved baseline](documents/hyperparameters.md) and optional Extra B settings. `environment.max_episode_steps` limits steps in each episode (default 1,000); `training.max_minutes` limits wall-clock time for the overall run. The historical evaluation run used a 3,000-episode / 90-minute budget; new runs use the effective settings shown in their saved configuration snapshot. Early stopping is disabled in the baseline configuration.
 
 | File | Settings |
 |---|---|
@@ -163,6 +163,7 @@ Run `uv run poe config` from the repository root. The six files implement the [a
 | [training.yaml](configs/training.yaml) | Training budget, exploration, and seeds |
 | [evaluation.yaml](configs/evaluation.yaml) | Official 10 + 10 split, greedy policy, and schedule filename |
 | [video.yaml](configs/video.yaml) | Output resolution and overlays |
+| [extra_b.yaml](configs/extra_b.yaml) | Ground spawn, takeoff criteria, progress observation, and pre-takeoff reward |
 
 The loader uses PyYAML SafeLoader with duplicate-key detection. Pydantic rejects unknown settings, invalid ranges, and incompatible dimensions. Training and evaluation settings share one snapshot. Use the training exploration schedule during training and the saved zero epsilon for evaluation. The master seed generates separate named streams for validation and official evaluation.
 
@@ -179,7 +180,7 @@ Use a fresh run directory for each snapshot. To compare a candidate configuratio
 
 ## Training instructions
 
-The code supports independent `target_relative` reward shaping (B) and signed `relative_x` observation input (C). These modes are implemented but need controlled training runs before claiming a performance improvement. Use [independent experiment switches](documents/project/config-guide.md#independent-experiment-switches), run `uv run poe config`, and start each configuration in a separate run directory.
+The code supports independent `target_relative` reward shaping (B), signed `relative_x` input (C), and Double DQN. Ground takeoff is isolated as Extra B; start it with `uv run poe train --extra_b` (or `uv run poe start --extra_b`). Extra B adds a one-time takeoff bonus, a center-height bonus, and a per-step penalty while grounded and stationary. These options need controlled runs before claiming a performance improvement. Use [independent experiment switches](documents/project/config-guide.md#independent-experiment-switches), run `uv run poe config`, and start each configuration in a separate run directory.
 
 Training runs first validate the wrapped environment and save an immutable configuration snapshot, seed map, dependency/hardware manifest, and separate validation/evaluation schedules. Episode CSV, rolling diagnostics, TensorBoard, warnings, and atomic latest/best/numbered checkpoints are stored under the run directory. Resume with `--resume <run-directory>`; configuration mismatches are rejected.
 
@@ -197,4 +198,4 @@ The documented baseline run is `20261216T123423Z-1ca14825`: 3,000 episodes and 9
 
 ## Future work
 
-Ground takeoff remains unsupported and is optional. The `target_relative` shaping and `relative_x` observation options are implemented but not performance-validated. Other candidate work includes multi-seed evaluation, alternative observations/reward/landing criteria, Double DQN, dueling or wider networks, and richer video overlays. See the [future-work register](documents/future-work.md) for scope and status.
+Ground takeoff and Double DQN are implemented as selectable options but need controlled performance evaluation. `target_relative` shaping and `relative_x` are also implemented but not performance-validated. Remaining candidates include multi-seed evaluation, `target_y`, alternative reward/landing criteria, dueling or wider networks, and richer video overlays. See the [future-work register](documents/future-work.md) for scope and status.

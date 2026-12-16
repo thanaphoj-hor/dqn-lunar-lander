@@ -3,7 +3,7 @@ from .validator import ProjectConfig
 
 
 def compare(saved: ProjectConfig, requested: ProjectConfig) -> None:
-    """Mode-specific values already coexist in the six files. Never mutate them."""
+    """Mode-specific values already coexist in the configuration files."""
 
     def differences(left, right, prefix=""):
         for key, value in left.items():

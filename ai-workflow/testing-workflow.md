@@ -18,7 +18,7 @@ The automated training, evaluation, and reporting tests use controlled fake envi
 
 | Area | Acceptance cases |
 |---|---|
-| Configuration and run data | Load and snapshot all six configs. Reject invalid settings, reused run IDs, corrupted checksums, and incompatible restores. |
+| Configuration and run data | Load and snapshot all seven configs. Reject invalid settings, reused run IDs, corrupted checksums, and incompatible restores; verify legacy six-file snapshot loading. |
 | Wrappers | Check 100 reset seeds, flat geometry, target/observation agreement, float32 observation shape (9 baseline inputs or 10 with `relative_x`), and four actions. |
 | Landing and reward | Exercise the [scoring table](../documents/conflict.md), exact float32 limits, bounce, crash priority, exit, timeout, and once-only adjustment. |
 | DQN and training | Check ring-buffer restore, terminal versus truncated targets, finite updates, greedy validation isolation, checkpoint recovery, time limits, and diagnostic warnings. |
@@ -74,7 +74,7 @@ Test both valid splits (3 left and 2 right, or the reverse), a missing side, a d
 
 ## R08 clean environment test
 
-Recreate the recorded revision in an isolated environment with Python 3.12 and `uv sync --locked`. Flag uncommitted source changes that the revision cannot reproduce. Compare installed versions with the saved environment information. Verify all six checksums, load the YAML safely, and validate the schemas.
+Recreate the recorded revision in an isolated environment with Python 3.12 and `uv sync --locked`. Flag uncommitted source changes that the revision cannot reproduce. Compare installed versions with the saved environment information. Verify all seven checksums for new runs, load the YAML safely, and validate the schemas. Also verify compatibility with legacy six-file snapshots.
 
 Test an unchanged snapshot, a missing file, a modified file, and a valid evaluation override. Verify that changes to zone width, landing thresholds, reward, or observation features are rejected even when schema-valid. Confirm the saved seed schedule restores the assigned targets. Report hardware differences separately from configuration mismatches. Matching metadata does not guarantee identical numerical results.
 

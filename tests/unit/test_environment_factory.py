@@ -66,10 +66,11 @@ def config():
 def test_factory_creates_fresh_discrete_environments_with_isolated_state(config):
     created = []
 
-    def make_env(env_id, *, continuous, render_mode):
+    def make_env(env_id, *, continuous, render_mode, max_episode_steps):
         assert env_id == "LunarLander-v3"
         assert continuous is False
         assert render_mode is None
+        assert max_episode_steps == config.environment.max_episode_steps
         env = DummyLander()
         created.append(env)
         return env
@@ -172,7 +173,7 @@ def test_unsupported_modes_and_ground_start_fail_before_environment_creation(con
     )
     with pytest.raises(ValueError, match="unsupported run mode"):
         factory.create("unknown")
-    with pytest.raises(ValueError, match="task T21"):
+    with pytest.raises(ValueError, match="match the validated environment config"):
         factory.create(RunMode.TEST, StartMode.GROUND)
     assert calls == []
 

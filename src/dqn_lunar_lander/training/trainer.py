@@ -79,7 +79,9 @@ class Trainer:
         self.logs = TrainingLogs(
             run_directory.path / "logs",
             tensorboard=tensorboard,
-            include_shaping=config.reward.shaping == "target_relative",
+            include_shaping=(
+                config.reward.shaping == "target_relative" or config.extra_b.enabled
+            ),
         )
 
     def _run_episode(self) -> bool:
@@ -179,7 +181,7 @@ class Trainer:
         )
         if state.get("config_checksum") != checksum:
             raise ValueError("checkpoint configuration checksum does not match")
-        verify_features(state, self.config.environment.features)
+        verify_features(state, self.config.feature_names)
         self.agent.load_state_dict(state["agent"])
         self.replay.load_state_dict(state["replay"])
         self._load_environment_state(state["training_environment"])
@@ -364,7 +366,7 @@ class Trainer:
             "config_checksum": (
                 self.run_directory.path / "config_checksum.sha256"
             ).read_text(encoding="utf-8"),
-            "features": self.config.environment.features,
+            "features": self.config.feature_names,
             "agent": self.agent.state_dict(),
             "replay": self.replay.state_dict(),
             "training_environment": self._environment_state(),

@@ -6,7 +6,7 @@ Study guide for [DRL-02](requirement.md). The measured airborne baseline and its
 
 At each step, the agent observes the lander, chooses one engine command, and receives a reward and a new observation. The goal is to maximize expected discounted return. Each episode independently assigns the left or right zone with equal probability.
 
-The baseline has nine inputs: `[x, y, vx, vy, angle, angular_velocity, left_contact, right_contact, target_x]`. The optional `relative_x` configuration appends `target_x - x` as input 10. The same physical state can require different actions depending on the target. Including `target_x` lets the agent distinguish these cases.
+The baseline has nine inputs: `[x, y, vx, vy, angle, angular_velocity, left_contact, right_contact, target_x]`. The optional `relative_x` configuration appends `target_x - x`; Extra B can independently append normalized `takeoff_progress` for ground-start runs. The input width is derived from the active feature list. The same physical state can require different actions depending on the target. Including `target_x` lets the agent distinguish these cases.
 
 The left zone spans [−0.45, −0.15] and the right zone spans [0.15, 0.45]. The respective centers are −0.3 and +0.3. Both endpoints count. Check crashes first. Horizontal exits and time-limit-only endings are other failures. Require Box2D sleep before evaluating tilt, velocity, contact, and zone criteria under LDG-01.
 
@@ -19,17 +19,18 @@ Q(s, a) estimates the discounted return from taking action a in state s and then
 The optimal action value satisfies Q*(s, a) = E[r + γ maxₐ′ Q*(s′, a′)], with zero future value at terminal states. Standard DQN approximates this expectation using replay samples.
 
 ```text
-y = r                                      if terminated
-y = r + γ max_a′ Q_target(s′, a′)          otherwise
+y = r                                                    if terminated
+y = r + γ max_a′ Q_target(s′, a′)                        otherwise (DQN)
+y = r + γ Q_target(s′, argmax_a′ Q_online(s′, a′))       otherwise (Double DQN)
 ```
 
 For example, with r = 2, γ = 0.99 and a maximum next value of 10, the target is 11.9. For a terminal transition it is 2. The discount here is illustrative.
 
-Under REW-01, r includes Gymnasium’s original reward. Add 200 once for a successful landing or subtract 100 once for a non-crash landing outside the assigned zone even when unsafe. The baseline uses Gymnasium's original distance shaping. The implemented `target_relative` mode replaces its center-distance signal with a target-relative potential by adding the change in `100 × (hypot(x, y) - hypot(x - target_x, y))` on each nonterminal step. Log base return, shaping correction, and landing adjustment separately; their sum is the reported episode return. Both target-relative shaping and the relative observation are configurable, but their performance still needs controlled runs; see [future work](future-work.md).
+Under REW-01, r includes Gymnasium’s original reward. Add 200 once for a successful landing or subtract 100 once for a non-crash landing outside the assigned zone even when unsafe. The baseline uses Gymnasium's original distance shaping. The implemented `target_relative` mode replaces its center-distance signal with a target-relative potential by adding the change in `100 × (hypot(x, y) - hypot(x - target_x, y))` on each nonterminal step. Extra B adds a configurable one-time takeoff bonus, a one-time bonus for reaching the configured center height, and a per-step penalty while stationary on the ground. Log base return, shaping correction, and landing adjustment separately; their sum is the reported episode return. Both target-relative shaping and the relative observation are configurable, but their performance still needs controlled runs; see [future work](future-work.md).
 
 ## 4. Network architecture
 
-The PyTorch baseline uses nine inputs, two fully connected hidden layers with 128 units and ReLU each, and four linear outputs (18,308 trainable parameters per network). With `relative_x` enabled, the input width is ten. A 256 × 256 network remains a future comparison. Output indices 0–3 correspond to no thrust, left orientation engine, main engine, and right orientation engine. Read input width from `env.observation_space.shape[0]` and output width from `env.action_space.n` after wrapping. Check them against the configuration. Before loading weights, compare the saved algorithm, layer sizes, and ordered feature names with the active model and environment. A tenth input of `target_y` cannot substitute for `delta_x`. Each output estimates a return, which can be negative. No softmax is needed.
+The PyTorch baseline uses nine inputs, two fully connected hidden layers with 128 units and ReLU each, and four linear outputs (18,308 trainable parameters per network). Optional `relative_x` and Extra B progress features increase the input width. A 256 × 256 network remains a future comparison. Output indices 0–3 correspond to no thrust, left orientation engine, main engine, and right orientation engine. Read input width from `env.observation_space.shape[0]` and output width from `env.action_space.n` after wrapping. Check them against the configuration. Before loading weights, compare the saved algorithm, layer sizes, and ordered feature names with the active model and environment. A `target_y` input cannot substitute for `relative_x`. Each output estimates a return, which can be negative. No softmax is needed.
 
 ## 5. Experience replay
 
@@ -37,7 +38,7 @@ Store (observation, action, reward, next observation, terminated, truncated) in 
 
 ## 6. Target network
 
-Initialize the target network from the online network. Keep its weights fixed between periodic copies from the online network. This slows changes to the learning target. In standard DQN, the target network both selects and evaluates the maximizing next action. Double DQN is reserved for future comparison.
+Initialize the target network from the online network. Keep its weights fixed between periodic copies from the online network. This slows changes to the learning target. In standard DQN, the target network both selects and evaluates the maximizing next action. In Double DQN, the online network selects the next action and the target network evaluates it. Select the calculation with `dqn.algorithm`; controlled performance comparisons remain future work.
 
 ## 7. Epsilon-greedy exploration
 

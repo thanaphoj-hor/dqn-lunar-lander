@@ -37,7 +37,7 @@ class LandingEvaluator:
         """
         if facts.crash:
             return self._failure("crash", crash=True)
-        if facts.terminated and abs(facts.x) >= 1.0:
+        if facts.terminated and abs(facts.x) >= self._config.horizontal_exit_limit:
             return self._failure("horizontal exit")
         if facts.awake:
             if facts.terminated or facts.truncated:

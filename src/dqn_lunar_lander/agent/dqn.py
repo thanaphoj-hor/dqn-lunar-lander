@@ -7,6 +7,7 @@ from torch import nn
 from dqn_lunar_lander.config.schemas.dqn import DQNConfig
 from dqn_lunar_lander.config.schemas.training import TrainingConfig
 
+from .double_dqn import double_dqn_next_values
 from .network import QNetwork
 from .replay import TransitionBatch
 
@@ -128,7 +129,14 @@ class DQNAgent:
             device=self.device,
         )
         with torch.no_grad():
-            next_values = self.target(next_observations).max(dim=1).values
+            if self.config.algorithm == "double_dqn":
+                next_values = double_dqn_next_values(
+                    self.online,
+                    self.target,
+                    next_observations,
+                )
+            else:
+                next_values = self.target(next_observations).max(dim=1).values
             return rewards + self.config.gamma * next_values * (~terminated)
 
     def update(self, batch: TransitionBatch) -> UpdateMetrics:

@@ -26,6 +26,8 @@ def load_config(directory: Path) -> ProjectConfig:
     raw = {}
     for name in ProjectConfig.model_fields:
         path = directory / f"{name}.yaml"
+        if not path.exists() and not ProjectConfig.model_fields[name].is_required():
+            continue
         try:
             raw[name] = yaml.load(
                 path.read_text(encoding="utf-8"), Loader=UniqueKeyLoader

@@ -1,0 +1,214 @@
+from dataclasses import dataclass
+
+import gymnasium as gym
+import numpy as np
+from gymnasium.envs.box2d.lunar_lander import SCALE, VIEWPORT_H
+
+from dqn_lunar_lander.config.schemas.environment import EnvironmentConfig
+from dqn_lunar_lander.config.schemas.extra_b import ExtraBConfig
+from dqn_lunar_lander.env.terrain.geometry import observation_x_to_world
+
+from .observation import ground_observation
+
+
+@dataclass(slots=True)
+class TakeoffState:
+    config: ExtraBConfig
+    initial_height: float = 0.0
+    qualifying_steps: int = 0
+    airborne: bool = False
+    center_height_awarded: bool = False
+
+    @property
+    def progress(self) -> float:
+        if self.airborne:
+            return 1.0
+        return self.qualifying_steps / self.config.takeoff_consecutive_steps
+
+    def reset(self, initial_height: float) -> None:
+        self.initial_height = initial_height
+        self.qualifying_steps = 0
+        self.airborne = False
+        self.center_height_awarded = False
+
+    def observe(self, observation: np.ndarray) -> bool:
+        was_airborne = self.airborne
+        both_legs_clear = not bool(observation[6]) and not bool(observation[7])
+        height_gain = float(observation[1]) - self.initial_height
+        if both_legs_clear and height_gain >= self.config.takeoff_height_gain:
+            self.qualifying_steps += 1
+        else:
+            self.qualifying_steps = 0
+        self.airborne = (
+            self.qualifying_steps >= self.config.takeoff_consecutive_steps
+        )
+        return self.airborne and not was_airborne
+
+    def observe_center_height(
+        self,
+        *,
+        x: float,
+        lander_y: float,
+        ground_y: float,
+        center_x_tolerance: float,
+    ) -> bool:
+        if not self.airborne or self.center_height_awarded:
+            return False
+        world_top = VIEWPORT_H / SCALE
+        available_height = world_top - ground_y
+        if available_height <= 0:
+            raise ValueError("ground height must be below the top of the map")
+        height_ratio = (lander_y - ground_y) / available_height
+        reached = (
+            abs(x) <= center_x_tolerance
+            and height_ratio >= self.config.center_height_ratio
+        )
+        if reached:
+            self.center_height_awarded = True
+        return reached
+
+
+class GroundTakeoffWrapper(gym.Wrapper):
+    def __init__(
+        self,
+        env: gym.Env,
+        config: ExtraBConfig,
+        environment_config: EnvironmentConfig,
+    ):
+        super().__init__(env)
+        self._config = config
+        self._exit_limit = environment_config.horizontal_exit_limit
+        self._stationary_velocity_threshold = environment_config.max_abs_velocity
+        self._center_x_tolerance = environment_config.zone_width / 2
+        self.state = TakeoffState(config)
+
+    @property
+    def airborne(self) -> bool:
+        return self.state.airborne
+
+    @property
+    def current_context(self):
+        return self.env.current_context
+
+    @property
+    def progress(self) -> float:
+        return self.state.progress
+
+    def reset(self, *, seed: int | None = None, options: dict | None = None):
+        _, info = self.env.reset(seed=seed, options=options)
+        base_env = self.unwrapped
+        self._place_on_ground(base_env)
+        observation = ground_observation(base_env)
+        self.state.reset(float(observation[1]))
+        info = dict(info)
+        info["extra_b"] = self._state_info(
+            sleep_terminated=False,
+            takeoff_confirmed=False,
+            stationary_on_ground=False,
+            center_height_confirmed=False,
+        )
+        return observation, info
+
+    def step(self, action):
+        observation, reward, terminated, truncated, info = self.env.step(action)
+        info = dict(info)
+        base_env = self.unwrapped
+        fatal = bool(base_env.game_over) or self._exited(observation)
+        sleep_terminated = (
+            not self.airborne
+            and not fatal
+            and not base_env.lander.awake
+            and terminated
+        )
+
+        takeoff_confirmed = False
+        if not self.airborne:
+            takeoff_confirmed = self.state.observe(observation)
+            if not self.airborne and not fatal:
+                if not base_env.lander.awake:
+                    base_env.lander.awake = True
+                if sleep_terminated:
+                    terminated = False
+
+        stationary_on_ground = (
+            not self.airborne
+            and not fatal
+            and not truncated
+            and bool(observation[6])
+            and bool(observation[7])
+            and max(
+                abs(float(observation[2])),
+                abs(float(observation[3])),
+                abs(float(observation[5])),
+            )
+            <= self._stationary_velocity_threshold
+        )
+        center_height_confirmed = self.state.observe_center_height(
+            x=float(observation[0]),
+            lander_y=float(base_env.lander.position.y),
+            ground_y=self.env.terrain_geometry.flat_height,
+            center_x_tolerance=self._center_x_tolerance,
+        )
+        info["extra_b"] = self._state_info(
+            sleep_terminated=sleep_terminated,
+            takeoff_confirmed=takeoff_confirmed,
+            stationary_on_ground=stationary_on_ground,
+            center_height_confirmed=center_height_confirmed,
+        )
+        return observation, reward, terminated, truncated, info
+
+    def _place_on_ground(self, base_env) -> None:
+        geometry = self.env.terrain_geometry
+        world_x = observation_x_to_world(
+            self._config.start_x,
+            geometry.world_width,
+        )
+        if not geometry.flat_world_bounds[0] <= world_x <= geometry.flat_world_bounds[1]:
+            raise ValueError("extra_b.start_x must lie on the validated flat terrain")
+
+        lander = base_env.lander
+        legs = base_env.legs
+        feet = [
+            leg.transform * vertex
+            for leg in legs
+            for fixture in leg.fixtures
+            for vertex in fixture.shape.vertices
+        ]
+        foot_y = min(vertex.y for vertex in feet)
+        delta_x = world_x - lander.position.x
+        delta_y = geometry.flat_height - foot_y
+        if not (
+            geometry.flat_world_bounds[0] <= min(vertex.x for vertex in feet) + delta_x
+            and max(vertex.x for vertex in feet) + delta_x
+            <= geometry.flat_world_bounds[1]
+        ):
+            raise ValueError("extra_b.start_x does not leave both legs on flat terrain")
+        for body in (lander, *legs):
+            body.position = (body.position.x + delta_x, body.position.y + delta_y)
+            body.linearVelocity = (0.0, 0.0)
+            body.angularVelocity = 0.0
+            body.awake = True
+        for leg in legs:
+            leg.ground_contact = True
+        base_env.game_over = False
+        base_env.prev_shaping = None
+
+    def _exited(self, observation: np.ndarray) -> bool:
+        return bool(abs(float(observation[0])) >= self._exit_limit)
+
+    def _state_info(
+        self,
+        *,
+        sleep_terminated: bool,
+        takeoff_confirmed: bool,
+        stationary_on_ground: bool,
+        center_height_confirmed: bool,
+    ) -> dict:
+        return {
+            "airborne": self.airborne,
+            "takeoff_progress": self.progress,
+            "sleep_terminated": sleep_terminated,
+            "takeoff_confirmed": takeoff_confirmed,
+            "stationary_on_ground": stationary_on_ground,
+            "center_height_confirmed": center_height_confirmed,
+        }

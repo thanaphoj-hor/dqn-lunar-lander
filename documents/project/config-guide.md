@@ -1,6 +1,6 @@
 # Configuration guide
 
-These tables describe the six files in [configs](../../configs). Values are the checked-in baseline. Run `uv run poe config` to validate edits before starting a new run. Resume and official evaluation compare the requested settings against the saved snapshot. The behavior audit reads the snapshot directly. Keep each experiment in its own run directory.
+These tables describe the seven files in [configs](../../configs). Values are the checked-in baseline. Run `uv run poe config` to validate edits before starting a new run. Resume and official evaluation compare the requested settings against the saved snapshot. The behavior audit reads the snapshot directly. Keep each experiment in its own run directory.
 
 ## Independent experiment switches
 
@@ -15,7 +15,7 @@ Edit only the two keys below in the source YAML files. Leave the baseline featur
 
 **B** replaces the midpoint distance term by adding the change in `100 × (hypot(x, y) − hypot(x − target_x, y))` to each nonterminal reward. The wrapper initializes this offset on reset and applies zero correction on termination or truncation. Fuel, tilt, speed, contacts and the landing adjustment stay unchanged. For B runs, reconcile `total_return = base_return + shaping_return + reward_adjustment`. The original training CSV omits the zero shaping column. Compare target and safe rates across reward modes because return scales differ.
 
-**C** appends signed horizontal displacement at index 9. Index 8 remains the assigned center. A positive displacement means the target is to the right. Paired probes recompute displacement when swapping targets.
+**C** appends signed horizontal displacement after the baseline features. Index 8 remains the assigned center. A positive displacement means the target is to the right. Paired probes recompute displacement when swapping targets. Extra B independently adds `takeoff_progress` only when enabled; with the default progress observation enabled, ground-start input dimensions increase by one.
 
 For an existing experiment, use its saved settings even if the source YAML files have returned to baseline. For example, resume with `uv run poe train --resume experiments/<id> --config-dir experiments/<id>/configs`. The same `--config-dir` option applies to evaluation.
 
@@ -24,20 +24,22 @@ For an existing experiment, use its saved settings even if the source YAML files
 | Key | Baseline | Allowed values / range | Purpose |
 |---|---|---|---|
 | `env_id` | LunarLander-v3 | `LunarLander-v3` only. | Fixed Gymnasium environment in discrete mode. |
-| `start_mode` | air | `air` or `ground`; only `air` currently runs. | The factory currently supports airborne starts only. Setting ground cannot enable takeoff yet. |
+| `start_mode` | air | `air` or `ground`. | Ground starts require Extra B to be enabled. `uv run poe train --extra_b` selects ground mode and enables it for the saved run. |
 | `terrain` | flat | `flat` only. | Fixed flat surface for both pads and the space between them. |
 | `action_count` | 4 | `4` only. | Fixed number of actions, matching the four Q outputs. |
 | `relative_x` | false | `true` or `false`. | Enable C to append target_x − x and expand the network input automatically. |
-| `features` | x, y, vx, vy, angle, angular_velocity, left_contact, right_contact, target_x | Must match that exact order; append `relative_x` only when `relative_x: true`. | Baseline observation order. Index 8 holds the assigned center in the same coordinates as x. |
+| `features` | x, y, vx, vy, angle, angular_velocity, left_contact, right_contact, target_x | Derived in stable order from enabled features. | Baseline observation order. Index 8 holds the assigned center in the same coordinates as x; optional features are appended. |
 | `left_center` | -0.30 | `-1 < value < 0`; must satisfy the zone geometry constraints below. | Center of the left pad in normalized x coordinates. |
 | `right_center` | 0.30 | `0 < value < 1`; must satisfy the zone geometry constraints below. | Center of the right pad in normalized x coordinates. |
 | `zone_width` | 0.30 | Positive number satisfying `-1 < left_center - width/2 < left_center + width/2 < 0 < right_center - width/2 < right_center + width/2 < 1`. | Full width of each pad. Inclusive intervals are [-0.45, -0.15] and [0.15, 0.45]. |
 | `left_probability` | 0.5 | `0.5` only (fixed by the schema). | Probability of a left assignment during random sampling. Official trials use quotas. |
 | `max_tilt_degrees` | 10 | `0 < value < 90`. | Maximum absolute tilt for a safe landing, converted to radians. |
-| `max_abs_velocity` | 0.10 | Any positive number. | Separate absolute limit for vx, vy and angular velocity in observation units. Both legs must also touch and the body must sleep. |
+| `max_abs_velocity` | 0.10 | Any positive number. | Separate absolute limit for vx, vy and angular velocity in observation units. Both legs must also touch and the body must sleep. Extra B reuses it as the maximum speed for stationary-ground detection. |
+| `max_episode_steps` | 1000 | Positive integer (`>= 1`). | Per-episode Gymnasium `TimeLimit`. Reaching it truncates the episode and is reported as a time-limit failure. |
 | `terrain_check_seeds` | 100 | Positive integer (`>= 1`). | Planned seed count for terrain checks. The current environment does not read this value at runtime. |
-| `takeoff_height_gain` | 0.10 | Any positive number. | Reserved for ground starts. Intended minimum rise above starting height. |
-| `takeoff_consecutive_steps` | 5 | Positive integer (`>= 1`). | Reserved for ground starts. Intended duration above the takeoff threshold. |
+| `horizontal_exit_limit` | 1.0 | Positive number. | Horizontal position beyond which the episode is treated as an exit. |
+
+`max_episode_steps` is separate from `training.max_minutes`, which limits the wall-clock time for the whole training run. The default 1000 preserves Gymnasium's registered LunarLander-v3 limit.
 
 ## reward.yaml
 
@@ -56,12 +58,29 @@ The first step with either leg in contact determines simultaneity. Bouncing cann
 
 With precision disabled, crashes, exits, airborne timeouts and unsafe landings inside the pad receive zero custom adjustment. The base reward still applies. A base terminal reward of +100 therefore becomes +300 on success or 0 for a wrong-zone landing with the default adjustments.
 
+## extra_b.yaml
+
+| Key | Baseline | Allowed values / range | Purpose |
+|---|---|---|---|
+| `enabled` | false | `true` or `false`. | Enable the isolated ground-takeoff wrappers and behavior. |
+| `start_x` | 0.0 | `-1 < value < 1`, also bounded by available flat terrain. | Horizontal spawn position on the flat surface. |
+| `takeoff_height_gain` | 0.10 | Positive number. | Minimum rise above spawn height required to count as airborne. |
+| `takeoff_consecutive_steps` | 5 | Positive integer (`>= 1`). | Consecutive steps meeting the takeoff condition before launch is confirmed. |
+| `include_takeoff_progress` | true | `true` or `false`. | Append normalized takeoff progress to observations while Extra B is enabled. |
+| `pre_takeoff_sleep_reward` | 0.0 | Finite number. | Replace Gymnasium's positive sleep reward while the vehicle is still on the ground, preventing a prelaunch sleep from appearing successful. |
+| `takeoff_bonus` | 10.0 | Non-negative finite number. | Reward added once when the configured takeoff criteria are first confirmed. |
+| `stationary_penalty_per_step` | -1.0 | Non-positive finite number. | Reward adjustment applied each step while both legs touch the ground, absolute vx, vy, and angular velocity are each at or below `environment.max_abs_velocity`, and takeoff is not confirmed. |
+| `center_height_ratio` | 0.75 | `0 < value <= 1`. | Fraction of the vertical distance from the flat ground to the map top that the lander must reach while inside the center area. |
+| `center_height_bonus` | 50.0 | Non-negative finite number. | Additional one-time reward for reaching `center_height_ratio` while near the map center (`abs(x) <= zone_width / 2`). |
+
+Extra B places the lander on the ground at reset, tracks takeoff, and suppresses Gymnasium's sleep termination before the configured takeoff condition is met. It gives a one-time takeoff bonus, a one-time center-height bonus, and a per-step stationary penalty. These adjustments are included in `shaping_correction` and exposed separately as `extra_b_adjustment`, preserving `total_reward = base_reward + shaping_correction + landing_adjustment`. Crash, timeout, and horizontal-exit handling remain active. `--extra_b` enables Extra B and sets `environment.start_mode: ground` in the run snapshot; evaluation and playback read that snapshot.
+
 ## dqn.yaml
 
 | Key | Baseline | Allowed values / range | Purpose |
 |---|---|---|---|
-| `algorithm` | dqn | `dqn` only. | Fixed standard DQN update using the target network for next-state values. |
-| `input_dim` | 9 | Positive integer; must equal observation feature count (9, or 10 with C). Automatically resolved by validation. | Base input size. C resolves this to 10. |
+| `algorithm` | dqn | `dqn` or `double_dqn`. | Select standard DQN or Double DQN target calculation. |
+| `input_dim` | 9 | Positive integer; must equal the resolved observation feature count. Automatically resolved by validation. | Baseline is 9; C adds one feature; Extra B adds `takeoff_progress` when configured. |
 | `hidden_layers` | [128, 128] | Exactly two positive integers. | Number of neurons in each successive hidden layer. |
 | `output_dim` | 4 | Positive integer; must equal `environment.action_count` (currently fixed at 4). | One Q estimate for each discrete action. |
 | `activation` | relu | `relu` only. | Fixed hidden-layer activation. |

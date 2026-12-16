@@ -103,6 +103,28 @@ def test_target_calculation_bootstraps_truncation_but_not_termination(config):
     assert all(parameter.grad is None for parameter in agent.target.parameters())
 
 
+def test_double_dqn_uses_online_argmax_and_target_value(config):
+    dqn = config.dqn.model_copy(update={"algorithm": "double_dqn"})
+    agent = DQNAgent(
+        dqn,
+        config.training,
+        observation_dim=9,
+        action_count=4,
+        seed=7,
+    )
+    with torch.no_grad():
+        for parameter in agent.online.parameters():
+            parameter.zero_()
+        for parameter in agent.target.parameters():
+            parameter.zero_()
+        agent.online.layers[-1].bias.copy_(torch.tensor([0.0, 5.0, 4.0, 0.0]))
+        agent.target.layers[-1].bias.copy_(torch.tensor([1.0, 2.0, 10.0, 3.0]))
+
+    targets = agent.compute_targets(make_batch())
+
+    assert targets.tolist() == pytest.approx([2.0, 3.98])
+
+
 def test_replay_wraparound_sampling_and_state_restore():
     buffer = ReplayBuffer(3, (2,), seed=11, action_count=4)
     observation = np.array([0, 0], dtype=np.float32)

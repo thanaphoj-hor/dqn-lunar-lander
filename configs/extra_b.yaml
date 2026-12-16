@@ -1,0 +1,10 @@
+enabled: false
+start_x: 0.0
+takeoff_height_gain: 0.10
+takeoff_consecutive_steps: 5
+include_takeoff_progress: true
+pre_takeoff_sleep_reward: 0.0
+takeoff_bonus: 10.0
+stationary_penalty_per_step: -1.0
+center_height_ratio: 0.75
+center_height_bonus: 50.0

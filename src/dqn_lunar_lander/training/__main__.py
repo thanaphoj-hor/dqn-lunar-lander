@@ -27,12 +27,16 @@ def _preflight(config) -> None:
         environment.close()
 
 
-def _load_config(config_directory, precision):
+def _load_config(config_directory, precision, extra_b=False):
     config = ConfigManager.load(config_directory)
-    if not precision:
+    if not precision and not extra_b:
         return config
     data = config.model_dump()
-    data["reward"]["precision_enabled"] = True
+    if precision:
+        data["reward"]["precision_enabled"] = True
+    if extra_b:
+        data["extra_b"]["enabled"] = True
+        data["environment"]["start_mode"] = "ground"
     return ProjectConfig.model_validate(data)
 
 
@@ -46,10 +50,11 @@ def run_training(
     device: str,
     record_best: bool = True,
     precision: bool = False,
+    extra_b: bool = False,
     monitor: bool = False,
     open_browser: bool = True,
 ) -> None:
-    config = _load_config(config_directory, precision)
+    config = _load_config(config_directory, precision, extra_b)
     _preflight(config)
     if resume is None:
         run_directory = RunDirectory.create(
@@ -158,6 +163,13 @@ def main() -> None:
         help="Reward centered, simultaneous two-leg touchdowns",
     )
     parser.add_argument(
+        "--extra_b",
+        "--extra-b",
+        dest="extra_b",
+        action="store_true",
+        help="Enable the separate ground-takeoff Extra B experiment",
+    )
+    parser.add_argument(
         "--monitor", action="store_true", help="Launch Live Viewer and TensorBoard"
     )
     parser.add_argument(
@@ -176,6 +188,7 @@ def main() -> None:
         device=arguments.device,
         record_best=not arguments.no_record_best,
         precision=arguments.precision,
+        extra_b=arguments.extra_b,
         monitor=arguments.monitor,
         open_browser=not arguments.no_browser,
     )

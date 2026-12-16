@@ -52,7 +52,7 @@ class Flight:
             raise ValueError("Incompatible checkpoint or incorrect run")
         if state["config_checksum"] != checksum:
             raise ValueError("Checkpoint configuration mismatch")
-        verify_features(state, self.config.environment.features)
+        verify_features(state, self.config.feature_names)
         self.policy.load_state_dict(state["agent"]["online"])
         self.episode = state["completed_episodes"]
         self.version = version

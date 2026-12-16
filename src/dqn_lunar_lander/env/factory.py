@@ -12,6 +12,11 @@ from .contracts import (
     StartMode,
     TargetSide,
 )
+from .extra_b import (
+    ExtraBRewardWrapper,
+    GroundTakeoffWrapper,
+    TakeoffProgressObservationWrapper,
+)
 from .observation import TargetObservationWrapper
 from .reward import LandingEvaluator, LandingRewardWrapper
 from .terrain import TerrainBuilder, TerrainGeometry
@@ -182,24 +187,20 @@ class EnvironmentFactory:
     def create(
         self,
         mode: RunMode | str,
-        start_mode: StartMode | str = StartMode.AIR,
+        start_mode: StartMode | str | None = None,
         render_mode: str | None = None,
     ) -> EpisodeEnvironment:
         try:
             run_mode = RunMode(mode)
         except (TypeError, ValueError) as error:
             raise ValueError(f"unsupported run mode: {mode!r}") from error
-        try:
-            episode_start_mode = StartMode(start_mode)
-        except (TypeError, ValueError) as error:
-            raise ValueError(f"unsupported start mode: {start_mode!r}") from error
-        if episode_start_mode is not StartMode.AIR:
-            raise ValueError("ground start is not supported until task T21")
+        episode_start_mode = self._resolve_start_mode(start_mode)
 
         env = self._base_env_factory(
             self._config.environment.env_id,
             continuous=False,
             render_mode=render_mode,
+            max_episode_steps=self._config.environment.max_episode_steps,
         )
         try:
             self._validate_base_environment(env)
@@ -213,9 +214,25 @@ class EnvironmentFactory:
                 target_seed_sequence=self._target_seed_sequence.spawn(1)[0],
                 terrain_builder=self._terrain_builder,
             )
+            extra_b_takeoff = None
+            if self._config.extra_b.enabled:
+                extra_b_takeoff = GroundTakeoffWrapper(
+                    episode_environment,
+                    self._config.extra_b,
+                    self._config.environment,
+                )
+                observation_source = extra_b_takeoff
+            else:
+                observation_source = episode_environment
             observation_environment = TargetObservationWrapper(
-                episode_environment, relative_x=self._config.environment.relative_x
+                observation_source,
+                relative_x=self._config.environment.relative_x,
             )
+            if extra_b_takeoff is not None and self._config.extra_b.include_takeoff_progress:
+                observation_environment = TakeoffProgressObservationWrapper(
+                    observation_environment,
+                    extra_b_takeoff,
+                )
             landing_environment = LandingWrapper(
                 observation_environment,
                 LandingEvaluator(self._config.environment, self._config.reward),
@@ -224,12 +241,33 @@ class EnvironmentFactory:
                 landing_environment,
                 target_relative=self._config.reward.shaping == "target_relative",
             )
+            if self._config.extra_b.enabled:
+                reward_environment = ExtraBRewardWrapper(
+                    reward_environment,
+                    self._config.extra_b,
+                )
             return ValidationWrapper(
-                reward_environment, self._config.reward, self._config.dqn.input_dim
+                reward_environment,
+                self._config.reward,
+                self._config.dqn.input_dim,
+                self._config.feature_names,
             )
         except Exception:
             env.close()
             raise
+
+    def _resolve_start_mode(self, start_mode: StartMode | str | None) -> StartMode:
+        configured = self._config.environment.start_mode
+        requested = configured if start_mode is None else start_mode
+        try:
+            resolved = StartMode(requested)
+        except (TypeError, ValueError) as error:
+            raise ValueError(f"unsupported start mode: {requested!r}") from error
+        if resolved.value != configured:
+            raise ValueError("start_mode must match the validated environment config")
+        if (resolved is StartMode.GROUND) != self._config.extra_b.enabled:
+            raise ValueError("ground start and extra_b.enabled must be enabled together")
+        return resolved
 
     @staticmethod
     def _validate_base_environment(env: gym.Env) -> None:

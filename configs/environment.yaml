@@ -10,7 +10,6 @@ zone_width: 0.30
 left_probability: 0.5
 max_tilt_degrees: 10.0
 max_abs_velocity: 0.10  # Each of vx, vy and angular velocity in observation units.
+max_episode_steps: 1000  # Gymnasium's default per-episode TimeLimit.
+horizontal_exit_limit: 1.0
 terrain_check_seeds: 100
-# Phase 2 only
-takeoff_height_gain: 0.10
-takeoff_consecutive_steps: 5

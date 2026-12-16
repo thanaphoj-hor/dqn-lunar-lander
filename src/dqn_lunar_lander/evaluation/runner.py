@@ -148,7 +148,7 @@ class EvaluationRunner:
         if checkpoint.get("config_checksum") != expected_checksum:
             raise ValueError("checkpoint configuration checksum does not match")
         ConfigManager.restore(self.run_directory.path, requested=self.config)
-        verify_features(checkpoint, self.config.environment.features)
+        verify_features(checkpoint, self.config.feature_names)
         self.agent.load_state_dict(checkpoint["agent"])
         self.agent.online.eval()
         return hashlib.sha256(self.checkpoint_path.read_bytes()).hexdigest()

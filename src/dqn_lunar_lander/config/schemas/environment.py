@@ -30,10 +30,9 @@ class EnvironmentConfig(Settings):
     left_probability: float = Field(ge=0.5, le=0.5)
     max_tilt_degrees: float = Field(gt=0, lt=90)
     max_abs_velocity: PositiveFloat
+    max_episode_steps: PositiveInt = 1000
+    horizontal_exit_limit: PositiveFloat = 1.0
     terrain_check_seeds: PositiveInt
-    takeoff_height_gain: PositiveFloat
-    takeoff_consecutive_steps: PositiveInt
-
     @model_validator(mode="after")
     def validate_geometry(self):
         expected = FEATURES + (("relative_x",) if self.relative_x else ())
