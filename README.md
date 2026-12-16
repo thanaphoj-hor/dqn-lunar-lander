@@ -18,6 +18,7 @@ Can a lander follow a randomly assigned target while landing safely? This solo D
 | [implementation-plan.md](documents/implementation-plan.md) | Phases, tasks, acceptance criteria, tests, and proposed commits |
 | [architecture.md](documents/architecture.md) | System diagrams, wrapper order, data contracts, and experiment outputs |
 | [code_analysis.md](documents/code_analysis.md) | Measured baseline results, performance diagnosis, and complexity refactor |
+| [project/](documents/project/) | Bilingual descriptions of the observation, action, and reward |
 | [requirement.md](documents/requirement.md) | Requirements, decisions, and future experiments |
 | [conflict.md](documents/conflict.md) | Design decisions and scoring rules |
 | [risk_assetment.md](documents/risk_assetment.md) | Project risks and mitigation plans |
