@@ -7,4 +7,4 @@ htmlcov/
 runs/
 
 /logs/
-/experiments/*/logs/
+/experiments/

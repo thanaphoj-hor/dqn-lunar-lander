@@ -4,12 +4,17 @@
 
 Can a lander follow a randomly assigned target while landing safely? This solo DRL course project will train a standard DQN agent to land in either the left or right zone.
 
-**Current status** — Configuration validation, snapshot restoration, and the base smoke test are available. The two-zone wrappers, training, evaluation, and presentation video pipeline are planned. No trained model or results are available yet.
+**Current status** — The airborne environment, DQN learner, resumable training pipeline, frozen evaluator, video recorder, metrics verifier, and report generator are implemented. The 100-test repository check passes. A two-episode real-environment pilot completed 241 training steps/updates; no official evaluation or policy clips have been produced. Terrain frames were manually reviewed and saved; generated video overlays still need visual review.
 
 ## Project structure
 
 | File | Purpose |
 |---|---|
+| [src/dqn_lunar_lander/env/](src/dqn_lunar_lander/env/) | Episode contracts, LunarLander factory, and flat two-zone terrain |
+| [src/dqn_lunar_lander/agent/](src/dqn_lunar_lander/agent/) | DQN policy, networks, and replay buffer |
+| [src/dqn_lunar_lander/training/](src/dqn_lunar_lander/training/) | Run manifests, training, validation, monitoring, and recovery |
+| [src/dqn_lunar_lander/evaluation/](src/dqn_lunar_lander/evaluation/) | Frozen evaluation, video capture, and demo clip selection |
+| [src/dqn_lunar_lander/reporting/](src/dqn_lunar_lander/reporting/) | Independent metrics verification and report exports |
 | [implementation-plan.md](documents/implementation-plan.md) | Phases, tasks, acceptance criteria, tests, and proposed commits |
 | [architecture.md](documents/architecture.md) | System diagrams, wrapper order, data contracts, and experiment outputs |
 | [requirement.md](documents/requirement.md) | Requirements, decisions, and future experiments |
@@ -47,17 +52,23 @@ uv run poe check
 | `uv run poe --help` | List available tasks |
 | `uv run poe lint` | Check Python code with Ruff |
 | `uv run poe config` | Validate all six configuration files |
+| `uv run poe environment` | Preflight the wrapped two-zone environment |
 | `uv run poe test` | Run pytest under tests/ |
 | `uv run poe smoke` | Check the original Gymnasium environment |
-| `uv run poe check` | Run lint, config, test, and smoke in order, stopping at the first failure |
+| `uv run poe check` | Run lint, config, environment preflight, tests, and smoke in order, stopping at first failure |
+| `uv run poe train --max-episodes 100` | Train a bounded run (default config limit: 1,000 episodes / 90 minutes) |
+| `uv run python -m dqn_lunar_lander.training --resume experiments/<run-id>` | Resume the latest checkpoint in an existing run |
+| `uv run python -m dqn_lunar_lander.evaluation --run-dir experiments/<run-id> --record-videos` | Run the fixed 20-case evaluation and record clips |
+| `uv run python -m dqn_lunar_lander.evaluation.record --run-dir experiments/<run-id>` | Fill missing clip quotas using separate demos (up to 25 attempts) |
+| `uv run python -m dqn_lunar_lander.reporting --run-dir experiments/<run-id>` | Verify raw results and export reports |
 
-Each executed subtask prints its log path and mirrors stdout and stderr to `logs/<task>-<UTC timestamp>.log`. Files include the exit code on completion and are ignored by Git. A successful check creates four separate log files. Install the dev group with the default `uv sync --locked` to use Poe.
+Each executed subtask prints its log path and mirrors stdout and stderr to `logs/<task>-<UTC timestamp>.log`. Files include the exit code on completion and are ignored by Git. A successful check creates five separate log files. Install the dev group with the default `uv sync --locked` to use Poe.
 
 The smoke test checks the original eight observations, four actions, a PyTorch layer, and temporary MP4 and PNG exports. It deletes the sample files on exit. A passing run prints `OK: LunarLander-v3, 4 actions, PyTorch, MP4 and PNG`.
 
 ## Environment modification
 
-The baseline uses one continuous flat surface with two marked zones and a non-target center. The planned wrappers assign a target, extend observations, check landings, and adjust rewards. During training, each reset selects either side independently with probability 0.5. The target stays fixed until the episode ends.
+The baseline uses one continuous flat surface with two marked zones and a non-target center. The wrappers assign a target, extend observations, classify landings, adjust rewards once, and validate every transition. During training, each reset selects either side independently with probability 0.5. The target stays fixed until the episode ends.
 
 | Target | Center | Inclusive x interval |
 |---|---:|---|
@@ -98,19 +109,19 @@ Use a fresh run directory for each snapshot. To compare a candidate configuratio
 
 ## Training instructions
 
-The training entry point is pending. Once implemented, validate the wrappers and DQN with pytest, run a short integration test, then train the airborne baseline. Log episode returns and landing outcomes to CSV and TensorBoard. Save the checkpoint and configuration together.
+Training runs first validate the wrapped environment and save an immutable configuration snapshot, seed map, dependency/hardware manifest, and separate validation/evaluation schedules. Episode CSV, rolling diagnostics, TensorBoard, warnings, and atomic latest/best/numbered checkpoints are stored under the run directory. Resume with `--resume <run-directory>`; configuration mismatches are rejected.
 
 ## Evaluation instructions
 
-The evaluation entry point is pending. Load the frozen checkpoint and use ε = 0. Use one recorded seed to shuffle ten left and ten right assignments and generate reset seeds. Generate `evaluation_schedule.csv` once and reuse the saved episode IDs, targets, and reset seeds across models. Save one CSV row per episode as specified in EVL-02.
+The evaluator loads a frozen checkpoint, uses ε = 0, and runs the saved 10-left/10-right schedule with reset seeds disjoint from validation. It writes one official CSV row per episode and refuses to overwrite an existing results file.
 
 ## Video recording instructions
 
-The two-zone recorder is pending. Capture five successful landings, two per side and one on either side. Use evaluation clips first. Fill only missing slots with separately labeled demo episodes using the same frozen model at ε = 0. Keep demos out of all evaluation results. Export 720p MP4 at the native frame rate, preserving aspect ratio. Mark both zones, highlight the target, and show episode ID, target side, cumulative reward, and final outcome.
+The optional video route captures H.264 MP4 at 1280 × 720 and the environment's native frame rate, preserves aspect ratio, and overlays episode ID, assigned side, cumulative reward, and outcome. The recorder selects valid evaluation successes first, then uses separate greedy demo attempts to fill the five-clip quota (at least two per side, maximum 25 demos). Demo rows never enter official metrics.
 
 ## Experiment results
 
-No training or evaluation runs have been completed. Report raw returns, a trailing 100-episode mean with ±1 SD, and the six rates in REP-02. Export plots as 300 DPI PNG and PDF. For evaluation, report successes out of 20, per-side rates, their absolute gap in percentage points, and a landing outcome heatmap. Include the reward and episode-length statistics in EVL-02.
+A two-episode integration pilot completed 241 environment steps and DQN updates; it is not evidence of policy quality. No frozen baseline, official evaluation, or policy clips have been produced. Synthetic tests verify the 15/20 example matrix and reporting pipeline. The report command blocks on inconsistencies, then exports training returns with a trailing 100-episode mean and ±1 population SD, six rolling rates, an outcome heatmap, Markdown, JSON, 300 DPI PNG, and PDF. Only report measured run artifacts as results.
 
 ## Future work
 

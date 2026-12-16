@@ -1,60 +1,48 @@
 # dqn-lunar-lander · Agent handoff
 
-**Snapshot 16 December 2026 · Next task T01 · Presentation 18 December 2026**
+**Snapshot 16 December 2026 · Branch `feat/baseline-implementation` · Presentation 18 December 2026**
 
-This is a solo DRL course project. Train a standard DQN to land safely in a randomly assigned left or right zone. The presentation must show that the policy follows the target. Reply to the user in Thai and keep repository documents in English.
+Reply to the user in Thai. The user authorized continuing the Codex implementation on `feat/baseline-implementation` and pushing when it is finished. Work is currently uncommitted; do not commit or push until implementation and verification are complete.
 
-## Start here
+## Current state
 
-1. Work from the Git root, the `outputs/` directory in the original workspace. Confirm the current state before editing. A later commit or explicit user instruction may supersede this snapshot.
-2. Read [T01 and the implementation sequence](../documents/implementation-plan.md), then [architecture](../documents/architecture.md) ARC-01, ARC-04, ARC-06 and ARC-07. Use [requirements](../documents/requirement.md) and the [scoring table](../documents/conflict.md) for exact behavior. Consult [risks](../documents/risk_assetment.md) for required checks.
-3. Run the following from the repository root. Inspect unexpected changes and preserve work already in progress.
+- Repository: `thanaphoj-hor/dqn-lunar-lander`; last verified remote base was `36cbed7` on `main`. The local feature branch was created from that base.
+- T01–T17 code is implemented in the current worktree: environment/wrappers, DQN and replay, run manifests and recovery, training/validation, frozen evaluation, H.264 recording and demo selection, independent metrics checks, and report exports.
+- `uv run poe check` passes: lint, six-config validation, wrapped-environment preflight, 100 tests, and smoke test. Box2D emits three upstream deprecation warnings.
+- A real two-episode LunarLander pilot completed 241 environment steps and DQN updates in run `pilot-20261216-01`. The pilot used reduced warm-up/update intervals and is not a baseline performance result.
+- Manually inspected both target-zone reset frames; saved them under `experiments/pilot-20261216-01/visual_review/`. Video encoding is covered by fixture tests, but no real policy clip has been reviewed.
+- No official evaluation, presentation video, or measured baseline performance exists. Do not treat the pilot or fixture videos as policy evidence.
+- P5 (T18–T20) requires a real pilot, frozen best checkpoint, official 20-case evaluation, verified clips/reports, and rehearsal. P6 (ground takeoff) is optional and remains out of scope until P5 is complete.
+- Changes are uncommitted. No run artifacts have been created under `experiments/`.
+
+## Commands
 
 ```sh
-git status --short --branch
-git log -3 --oneline
-git diff --stat
-git diff --cached --stat
 uv sync --locked
 uv run poe check
+uv run python -m dqn_lunar_lander.training --max-episodes 100
+uv run python -m dqn_lunar_lander.training --resume experiments/<run-id>
+uv run python -m dqn_lunar_lander.evaluation --run-dir experiments/<run-id> --record-videos
+uv run python -m dqn_lunar_lander.evaluation.record --run-dir experiments/<run-id>
+uv run python -m dqn_lunar_lander.reporting --run-dir experiments/<run-id>
 ```
 
-If the default uv cache is read-only, point `UV_CACHE_DIR` to a writable cache. In the original workspace use `export UV_CACHE_DIR="$PWD/../work/cache"`. Individual Poe tasks are `lint`, `config`, `test`, and `smoke`. Their timestamped output goes to `logs/`. For a focused test use `uv run poe test -q -k config`.
+Use the approved six YAML files as the source of truth. A short run still needs test settings that reduce warm-up/update intervals if it must exercise actual learning. Never run the official schedule before a checkpoint is frozen.
 
-## What exists
+## Implementation notes
 
-- [GitHub repository](https://github.com/thanaphoj-hor/dqn-lunar-lander), branch `main`. Last verified pushed revision at handoff creation was `03b9594`. The local implementation plan, README links, workflow pointer, and this handoff were subsequently drafted. A checkout at that revision alone lacks these files. Check Git status and history before assuming they are committed or available remotely.
-- T00 is complete. Python 3.12.x, uv, six [YAML files](../configs/), strict Pydantic schemas, named seed streams, configuration comparison, and SHA-256 snapshot restoration exist. The last verified suite had 58 passing tests including logging and config tests. The smoke test exercises the original eight-input environment.
-- T01–T22 were open at handoff. No custom environment, agent, trainer, frozen checkpoint, evaluation results, or final videos existed. The CLI commands in ARC-20 describe planned work. Sample results in tests are fixtures only.
-- The user approved the requirements, conflict decisions, risk mitigations, architecture and [19 baseline settings](../documents/hyperparameters.md). Proceed with those decisions. Ask only when a real unresolved choice blocks progress. For a new design decision, present concise A/B/C options with a recommendation.
+- The environment exposes nine float32 observations and four discrete actions. Training targets are sampled once from independent named RNG streams; validation/evaluation/demo resets require immutable scheduled cases. GROUND remains disabled.
+- Landing rules are centralized; timeout-only termination is not success, crash takes priority, and reward adjustment is applied once.
+- DQN architecture is 9 → 128 → 128 → 4. Replay stores terminal and truncated flags separately; Bellman targets bootstrap on truncation.
+- Validation uses a fixed balanced schedule with seeds disjoint from the persisted official schedule. Validation is greedy and does not advance exploration RNG, replay, optimizer, or training environment.
+- Training writes episode/rolling CSV, TensorBoard, warnings/errors JSONL, and atomic latest/best/numbered checkpoints. Resume verifies the run configuration and restores model, optimizer, replay, environment RNGs, schedules, monitor history, patience, and elapsed time.
+- Official results are written once to `evaluation/results.csv`. Demos are stored separately and never enter evaluation metrics. Reporting independently verifies result rows and rolling training rates before exporting plots and reports.
+- Keep checkpoints, logs, experiment artifacts, and recordings out of routine source commits.
 
-## First implementation session · T01
+## Next steps
 
-- Load settings through `from dqn_lunar_lander.config import ConfigManager` and `ConfigManager.load("configs")`. Reuse `config.training.seed_map()`. Keep the six YAML files as the runtime source of truth.
-- Add the first types and factory under `src/dqn_lunar_lander/env/`. Define immutable episode context, decision and result records. Separate run mode from start mode. Construct a fresh discrete LunarLander-v3 instance, RNGs and episode state per call. Start with AIR. Keep GROUND disabled pending T21.
-- Support test doubles through constructor injection. Require an assigned case for scheduled resets. Close resources after failures. Keep terrain, observation augmentation and reward logic in their later tasks.
-- Add unit and integration tests for four actions, independent instances, resetting one without changing the other, missing scheduled targets, unsupported modes, and cleanup after an exception. Run focused tests and `uv run poe check`. Record evidence before marking T01 complete.
-- Suggested commit when authorized: `feat(env): add episode contracts and environment factory`. Continue to T02 within the user's requested scope. Do not restart the design review.
-
-## What comes next
-
-| Tasks | Deliverable | Critical check |
-|---|---|---|
-| T02–T05 | Flat terrain, target assignment, landing evaluator, five wrappers | Reset rebuilds terrain. Verify collision edges and rendered markers over 100 seeds. Validate every observation before replay. |
-| T06–T08 | Q-network, replay and DQN updates | 9 → 128 → 128 → 4. Bootstrap on time-limit truncation alone, never on true termination. |
-| T09–T13 | Run manifests, training, validation, resume and pilot | Benchmark 100 episodes. Save every 50. Stop at 1,000 training episodes, 90 minutes including validation and resumed time, or early stopping, whichever comes first. |
-| T14–T17 | Frozen evaluator, video, metrics and reports | Exercise the entire pipeline on fixtures before official scoring. Keep validation, official, and demo output separate. |
-| T18–T20 | Train, evaluate and deliver airborne baseline | Freeze the validation winner before opening official results. Reconcile CSV, heatmap, plots, five videos and slides. |
-| T21–T22 | Optional ground takeoff | Only after baseline delivery, if time remains and C12 passes. Require 14/20 overall and at least 6/10 on each side. EXT-A stays in future work. |
-
-## Rules that are easy to miss
-
-- Targets are fixed at x = ±0.30 with width 0.30. Use inclusive float32 endpoints. Preserve the original eight observations and append target x exactly once. The visual flags must match the physical terrain.
-- Prioritize crash detection. Require Box2D sleep before landing classification. Apply +200 once for success or −100 once for a non-crash landing outside the assigned zone, even when unsafe. Preserve original shaping. An unsafe wrong-zone stop is an other failure in the heatmap and still has the wrong-zone flag.
-- Validation uses 20 balanced cases every 50 training episodes. Official evaluation uses a different fixed schedule of 20 cases, ten per side, with ε = 0. Never select checkpoints from official results. Collect two successful clips per side plus one either side. Cap extra demo attempts at 25 and exclude all demos from scores.
-- Follow [development](development-workflow.md), [testing](testing-workflow.md), [evaluation](evaluation-workflow.md), and [general Git rules](general-workflow.md). For new scope use the [requirements workflow](requirement-workflow.md). Keep logs, credentials, checkpoints and generated videos out of routine commits.
-- Commit and push only when requested. Use Conventional Commits. Verify the existing repository-local NTNU identity before committing. The original machine used SSH alias `ntnu-git` over port 443. If host verification fails, check the trusted GitHub key and local SSH configuration. Keep strict host checking enabled.
-
-## Before handing off again
-
-Update this file and the task status in the plan. Record the latest completed task, next task, tests and failures, pending files, last verified remote revision, run IDs, remaining time budget, and any unresolved decision. If a run is active, record how to inspect or resume it without starting a duplicate.
+1. Review the current diff and inspect at least one real environment render and one generated MP4 for correct markers, legibility, target highlight, and outcome overlay.
+2. Prepare a separate short pilot config that reaches a DQN update quickly. Run it through a fresh-process resume and report generation; retain it separately from the approved official run.
+3. If all checks pass and time permits, run the approved airborne training budget, review the validation-selected checkpoint, and freeze it before official evaluation.
+4. Run the fixed official schedule once, fill the clip quota with the same frozen policy if needed, verify the reports, then update README/presentation with measured results only.
+5. Commit and push `feat/baseline-implementation` after the requested implementation is complete, using Conventional Commits and the required Copilot co-author trailer. Preserve strict SSH host-key checking; the original machine had alias `ntnu-git` over port 443.

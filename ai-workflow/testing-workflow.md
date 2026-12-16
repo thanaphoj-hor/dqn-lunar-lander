@@ -2,7 +2,7 @@
 
 Use these checks to verify software behavior against [DEV-06](../documents/requirement.md). Measure trained policy performance separately using the [evaluation workflow](evaluation-workflow.md).
 
-## Checks available now
+## Checks available
 
 Run from the repository root after [environment setup](development-workflow.md).
 
@@ -10,18 +10,20 @@ Run from the repository root after [environment setup](development-workflow.md).
 uv run poe check
 ```
 
-The smoke test checks the original eight inputs, four actions, a PyTorch layer, and temporary PNG and MP4 output. It does not exercise the two-zone task.
+`uv run poe check` runs lint, config validation, the wrapped-environment preflight, pytest, and the original smoke test. The latest verified run passed 100 tests. Three Box2D deprecation warnings originate in the dependency.
 
-## Tests to add with the implementation
+The automated training, evaluation, and reporting tests use controlled fake environments and synthetic CSV rows. They verify software contracts, not task performance. A two-episode real-environment pilot completed 241 steps and updates; its terrain frames are saved in the run's `visual_review/` directory. Generated policy video overlays still need manual inspection; official evaluation is not run by `poe check`.
+
+## Coverage to preserve
 
 | Area | Acceptance cases |
 |---|---|
-| Configuration | Load all six snapshots. Reject invalid types and ranges before execution. |
-| Wrappers | Check flat terrain, stable assigned target, float32 shape (9,), feature order, and four actions. |
-| Landing and reward | Exercise the [scoring table](../documents/conflict.md), exact float32 limits, adjacent out-of-range values, bounce, crash, exit, and timeout. Verify a single adjustment per landing. |
-| DQN | Check replay samples, terminal versus truncated targets, frozen target weights, checkpoint round trips, and incompatible feature lists. |
-| Integration | Run a short seeded training cycle. Restore the model and exercise the reporting pipeline with known outcomes. Keep test data separate from reported trials. |
-| Artifacts | Inspect PNG resolution, PDF output, 720p MP4 playback, aspect ratio, native frame rate, markers, and final status. |
+| Configuration and run data | Load and snapshot all six configs. Reject invalid settings, reused run IDs, corrupted checksums, and incompatible restores. |
+| Wrappers | Check 100 reset seeds, flat geometry, target/observation agreement, float32 shape (9,), and four actions. |
+| Landing and reward | Exercise the [scoring table](../documents/conflict.md), exact float32 limits, bounce, crash priority, exit, timeout, and once-only adjustment. |
+| DQN and training | Check ring-buffer restore, terminal versus truncated targets, finite updates, greedy validation isolation, checkpoint recovery, time limits, and diagnostic warnings. |
+| Evaluation and reports | Check fixed schedule balance/disjointness, frozen policy outputs, independent counts and rates, return reconciliation, and report blocking. |
+| Artifacts | Decode H.264 1280 × 720 fixture clips through the last frame; verify native FPS. Generate 300 DPI PNG, PDF, Markdown, and JSON exports. Manually inspect representative real renders before presentation. |
 
 Use `uv run poe lint`, `uv run poe test`, or `uv run poe smoke` for individual tasks. Check the timestamped task files in `logs/` for output and exit codes. The current pytest suite checks task logging, YAML schemas, cross-file constraints, CLI errors, and snapshot restoration. Run `uv run poe config` for configuration validation alone. For coverage run the following command.
 
@@ -33,7 +35,7 @@ Record the command, pass and failure counts, skipped cases, and coverage gaps. T
 
 ## R01 terrain validation
 
-Approved design, pending implementation. Before training, run automated tests over 100 distinct recorded reset seeds.
+The flat terrain and marker checks are implemented. The integration test checks 100 distinct reset seeds and rendered pixels for both target assignments. Before training, preserve the seed list, detailed results, and representative frames, then visually inspect both assignments.
 
 1. Inspect the collision edges across the entire interval [−0.45, 0.45], including the center. Check for gaps, slopes, and enough flat surface beyond each outer boundary for both landing legs.
 2. Check the two zone intervals against LDG-03. Compare rendered markers and the assigned highlight with the projected physics coordinates. Verify that the center has no misleading target flags.

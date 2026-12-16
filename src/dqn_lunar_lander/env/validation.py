@@ -1,0 +1,121 @@
+import math
+
+import gymnasium as gym
+import numpy as np
+
+from .contracts import EpisodeContext, EpisodeStatus, LandingDecision
+
+
+class EnvironmentValidationError(RuntimeError):
+    pass
+
+
+class ValidationWrapper(gym.Wrapper):
+    def __init__(self, env: gym.Env):
+        super().__init__(env)
+        if not isinstance(self.action_space, gym.spaces.Discrete) or (
+            self.action_space.n != 4 or self.action_space.start != 0
+        ):
+            raise EnvironmentValidationError(
+                "wrapped environment must expose discrete actions 0–3"
+            )
+        if (
+            not isinstance(self.observation_space, gym.spaces.Box)
+            or self.observation_space.shape != (9,)
+            or self.observation_space.dtype != np.dtype(np.float32)
+        ):
+            raise EnvironmentValidationError(
+                "wrapped environment must expose nine float32 observations"
+            )
+
+    def reset(self, *, seed: int | None = None, options: dict | None = None):
+        observation, info = self.env.reset(seed=seed, options=options)
+        info = dict(info)
+        context = self.get_wrapper_attr("current_context")
+        if not isinstance(context, EpisodeContext):
+            raise EnvironmentValidationError("reset did not create an episode context")
+        if info.get("episode_context") != context:
+            raise EnvironmentValidationError("reset context differs from episode state")
+        self._validate_observation(observation, context, stage="reset")
+        return observation, info
+
+    def step(self, action):
+        if not self.action_space.contains(action):
+            raise ValueError(f"invalid action {action!r}; expected an integer from 0 to 3")
+
+        observation, reward, terminated, truncated, info = self.env.step(action)
+        info = dict(info)
+        context = self.get_wrapper_attr("current_context")
+        self._validate_observation(observation, context, stage="step")
+        decision = info.get("landing_decision")
+        if not isinstance(decision, LandingDecision):
+            raise EnvironmentValidationError("step is missing a landing decision")
+        ended = terminated or truncated
+        if (decision.status is EpisodeStatus.IN_PROGRESS) == ended:
+            raise EnvironmentValidationError(
+                "landing decision status disagrees with episode termination"
+            )
+        self._validate_decision(decision)
+        self._validate_reward(reward, info)
+        return observation, reward, terminated, truncated, info
+
+    @staticmethod
+    def _validate_observation(
+        observation: np.ndarray,
+        context: EpisodeContext,
+        *,
+        stage: str,
+    ) -> None:
+        if not isinstance(observation, np.ndarray):
+            raise EnvironmentValidationError(
+                f"{stage} observation must be a NumPy array"
+            )
+        if observation.shape != (9,) or observation.dtype != np.dtype(np.float32):
+            raise EnvironmentValidationError(
+                f"{stage} observation must have shape (9,) and dtype float32"
+            )
+        if not np.isfinite(observation).all():
+            raise EnvironmentValidationError(f"{stage} observation contains non-finite values")
+        if observation[8] != np.float32(context.target_x):
+            raise EnvironmentValidationError(
+                f"{stage} target feature {observation[8]} does not match "
+                f"episode target {np.float32(context.target_x)}"
+            )
+
+    @staticmethod
+    def _validate_decision(decision: LandingDecision) -> None:
+        adjustment = decision.reward_adjustment
+        if not math.isfinite(adjustment):
+            raise EnvironmentValidationError("landing adjustment must be finite")
+        if decision.crash and (decision.target_success or decision.safe_landing):
+            raise EnvironmentValidationError("crash decision cannot be safe or successful")
+        if decision.target_success and (
+            not decision.safe_landing
+            or decision.wrong_zone_landing
+            or adjustment != 200
+        ):
+            raise EnvironmentValidationError("target success has inconsistent flags")
+        if decision.wrong_zone_landing and not decision.crash and adjustment != -100:
+            raise EnvironmentValidationError("wrong-zone landing must receive -100")
+        if (
+            decision.status is EpisodeStatus.IN_PROGRESS
+            or decision.crash
+            or (not decision.target_success and not decision.wrong_zone_landing)
+        ) and adjustment != 0:
+            raise EnvironmentValidationError(
+                "this landing decision cannot receive a reward adjustment"
+            )
+
+    @staticmethod
+    def _validate_reward(reward: float, info: dict) -> None:
+        required = ("base_reward", "landing_adjustment", "total_reward")
+        if any(key not in info for key in required):
+            raise EnvironmentValidationError("step is missing reward components")
+        values = (float(reward), *(float(info[key]) for key in required))
+        if not all(math.isfinite(value) for value in values):
+            raise EnvironmentValidationError("reward components must be finite")
+        actual, base_reward, adjustment, total = values
+        if not math.isclose(base_reward + adjustment, total, rel_tol=0, abs_tol=1e-6):
+            raise EnvironmentValidationError("base reward and adjustment do not sum to total")
+        if not math.isclose(actual, total, rel_tol=0, abs_tol=1e-6):
+            raise EnvironmentValidationError("returned reward differs from recorded total")

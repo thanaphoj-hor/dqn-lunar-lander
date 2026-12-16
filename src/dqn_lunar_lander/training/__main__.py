@@ -1,0 +1,135 @@
+import argparse
+from pathlib import Path
+
+import torch
+
+from dqn_lunar_lander.agent import DQNAgent, ReplayBuffer
+from dqn_lunar_lander.config import ConfigManager
+from dqn_lunar_lander.env import EnvironmentFactory, RunMode
+
+from .run_directory import RunDirectory
+from .trainer import Trainer
+
+
+def _preflight(config) -> None:
+    environment = EnvironmentFactory(
+        config,
+        seed=config.training.master_seed,
+    ).create(RunMode.TEST)
+    try:
+        environment.reset(seed=config.training.master_seed)
+        environment.step(0)
+    finally:
+        environment.close()
+
+
+def run_training(
+    *,
+    config_directory: Path,
+    output_directory: Path,
+    run_id: str | None,
+    resume: Path | None,
+    max_episodes: int | None,
+    device: str,
+) -> None:
+    config = ConfigManager.load(config_directory)
+    _preflight(config)
+    if resume is None:
+        run_directory = RunDirectory.create(
+            config,
+            root=output_directory,
+            run_id=run_id,
+            device=device,
+        )
+    else:
+        if run_id is not None:
+            raise ValueError("--run-id cannot be used with --resume")
+        run_directory = RunDirectory.open_existing(resume)
+        ConfigManager.restore(run_directory.path, requested=config)
+
+    seeds = config.training.seed_map()
+    training_environment = EnvironmentFactory(
+        config,
+        run_id=run_directory.run_id,
+        seed=seeds["training_resets"],
+        target_seed=seeds["targets"],
+    ).create(RunMode.TRAIN)
+    try:
+        validation_environment = EnvironmentFactory(
+            config,
+            run_id=run_directory.run_id,
+            seed=seeds["validation"],
+            target_seed=seeds["validation"],
+        ).create(RunMode.VALIDATION)
+    except Exception:
+        training_environment.close()
+        raise
+
+    try:
+        agent = DQNAgent.from_environment(
+            training_environment,
+            config.dqn,
+            config.training,
+            device=device,
+            seed=seeds["model"],
+            exploration_seed=seeds["exploration"],
+        )
+        replay = ReplayBuffer(
+            config.dqn.replay_capacity,
+            training_environment.observation_space.shape,
+            seed=seeds["replay"],
+            action_count=training_environment.action_space.n,
+        )
+        trainer = Trainer(
+            config,
+            training_environment,
+            validation_environment,
+            agent,
+            replay,
+            run_directory,
+            max_episodes=max_episodes,
+        )
+        if resume is not None:
+            trainer.resume(run_directory.path / "checkpoints" / "latest.pt")
+        result = trainer.run()
+    except Exception:
+        training_environment.close()
+        validation_environment.close()
+        raise
+
+    print(
+        f"Run {result.run_id}: {result.episodes} episodes, "
+        f"{result.training_steps} steps; stopped: {result.stop_reason}. "
+        f"Artifacts: {run_directory.path}"
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Train the LunarLander DQN baseline.")
+    parser.add_argument("--config-dir", type=Path, default=Path("configs"))
+    parser.add_argument("--output-dir", type=Path, default=Path("experiments"))
+    parser.add_argument("--run-id")
+    parser.add_argument(
+        "--resume",
+        type=Path,
+        help="resume from an existing run directory's latest checkpoint",
+    )
+    parser.add_argument("--max-episodes", type=int)
+    parser.add_argument(
+        "--device",
+        choices=("cpu", "cuda"),
+        default="cuda" if torch.cuda.is_available() else "cpu",
+    )
+    arguments = parser.parse_args()
+    run_training(
+        config_directory=arguments.config_dir,
+        output_directory=arguments.output_dir,
+        run_id=arguments.run_id,
+        resume=arguments.resume,
+        max_episodes=arguments.max_episodes,
+        device=arguments.device,
+    )
+
+
+if __name__ == "__main__":
+    main()
