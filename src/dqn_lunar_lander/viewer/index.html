@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lunar Lander • Flight history</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font:14px system-ui;color:#f0f6ff;background:#080e19}
+body{margin:0 auto;max-width:1820px;padding:2vw}
+header,nav,.line,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin-bottom:20px}
+h1,h2{margin:0;font-size:20px;letter-spacing:-.4px}
+h2{font-size:17px}
+small,footer,summary{color:#a2b6cd;font-size:12px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(344px,26%);align-items:start;gap:18px}
+section,aside{border:1px solid #23344c;background:#0b1321;border-radius:14px;overflow:hidden}
+img{display:block;width:100%;aspect-ratio:16/9;cursor:pointer}
+button,select,input{background:#142237;border:1px solid #283c56;border-radius:7px;padding:9px;color:inherit;font:inherit;cursor:pointer;min-width:0}
+button:hover,select:hover,button:focus-visible{border-color:#69beff}
+button:disabled{opacity:.4;cursor:default}
+#live{color:#65e5bc;border-color:#296a62}
+#state{color:#69beff;font-weight:600}
+#bar{padding:14px;border-top:1px solid #23344c;flex-wrap:wrap}
+aside{padding:16px}
+nav{margin:12px 0;flex-wrap:wrap}
+select{flex-grow:1;font-size:13px}
+input{width:100%;cursor:text}
+#rows{height:clamp(260px,50vh,660px);overflow-y:auto;margin:8px -5px}
+.row{width:100%;display:grid;grid-template-columns:34px 1fr auto;text-align:left;align-items:center;gap:6px;background:none;border:1px solid transparent;border-bottom-color:#1e3044;border-radius:6px;padding:11px 6px;font-variant-numeric:tabular-nums}
+.row.selected{background:#142e42;border-color:#69beff}
+.row small{display:block;margin-top:3px;text-transform:capitalize}
+.row b{text-align:right}
+.success{color:#65e5bc}
+.miss,.crash,.failure{color:#ffb66e}
+footer{margin-top:10px}
+footer button{padding:6px 12px}
+@media(max-width:960px){main{grid-template-columns:1fr}body{padding:10px}header{margin:5px 0 12px}h1{font-size:17px}}
+</style>
+<header><h1>Flight monitor</h1><button id="live">Return to live</button></header>
+<main>
+<section>
+<img alt="Live checkpoint preview" draggable="false" id="flight">
+<div class="line" id="bar"><span id="state">Connecting…</span><small>Space · Pause &nbsp; N · Next live &nbsp; B / L · Best / Latest</small></div>
+</section>
+<aside>
+<div class="line"><h2>Flight history</h2><small id="count"></small></div>
+<nav>
+<select id="source" aria-label="Source"><option value="">All flights</option><option value="training">Training</option><option value="preview">Live previews</option></select>
+<select id="order" aria-label="Sort by"><option value="best">Best reward first</option><option value="worst">Worst reward first</option><option value="new">Newest first</option></select>
+<select id="result" aria-label="Outcome"><option value="">All outcomes</option><option value="success">Success</option><option value="miss">Safe miss</option><option value="crash">Crash</option><option value="failure">Other failure</option></select>
+<select id="side" aria-label="Target"><option value="">Both targets</option><option value="left">Left</option><option value="right">Right</option></select>
+</nav>
+<input id="search" type="search" placeholder="Find episode number" inputmode="numeric" aria-label="Episode number">
+<div id="rows"></div>
+<footer><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></footer>
+</aside>
+</main>
+<script>
+const $=id=>document.getElementById(id),image=$("flight");
+let all=[],page=0,selected=null,stamp="",pageSize=50;
+function refresh(){image.src="/frame?t="+Date.now()}
+image.onload=()=>setTimeout(refresh,16);
+image.onerror=()=>{$("state").textContent="Reconnecting…";setTimeout(refresh,1000)};
+async function send(action){
+ const r=await fetch("/"+action,{method:"POST",headers:{"X-Viewer":"1"}});
+ if(!r.ok) throw Error("Viewer command failed");
+ if(["Live","Next","Best","Latest"].includes(action)){selected=null;render()}
+}
+$("live").onclick=()=>send("Live");
+image.onclick=e=>{
+ const x=e.offsetX*1280/image.clientWidth,y=e.offsetY*720/image.clientHeight;
+ const i=Math.floor((x-20)/129);
+ if(y>=660&&y<703&&i>=0&&i<7&&x-20-i*129<117)
+   send(["Pause","Next","1x","2x","4x","Best","Latest"][i]);
+};
+document.onkeydown=e=>{
+ if(["INPUT","SELECT"].includes(e.target.tagName))return;
+ const a={" ":"Pause",n:"Next","1":"1x","2":"2x","4":"4x",b:"Best",l:"Latest",Escape:"Quit"}[e.key];
+ if(a&&!e.repeat){e.preventDefault();send(a)}
+};
+function row(f,rank){
+ const el=document.createElement("button");
+ el.className="row"+(selected===f.id?" selected":"");
+ el.innerHTML='<small></small><span></span><b></b>';
+ el.children[0].textContent=rank;
+ el.children[1].textContent="EP "+f.episode+" · "+f.side.toUpperCase();
+ const detail=document.createElement("small");
+ detail.textContent=(f.source==="training"?"training":"preview / "+f.source)+" · "+f.steps+" steps";
+ el.children[1].append(detail);
+ el.children[2].textContent=f.reward.toFixed(2);
+ const outcome=document.createElement("small");
+ outcome.textContent=f.status;outcome.className=f.status;
+ el.children[2].append(outcome);
+ el.onclick=async()=>{await send("replay/"+f.id);selected=f.id;render()};
+ return el;
+}
+function render(){
+ const source=$("source").value,side=$("side").value,result=$("result").value,q=$("search").value.trim();
+ const list=all.filter(f=>(!source||(source==="preview"?f.source!=="training":f.source===source))&&(!side||side===f.side)&&(!result||result===f.status)&&(!q||String(f.episode)===q));
+ if($("order").value==="worst")list.reverse();
+ if($("order").value==="new")list.sort((a,b)=>b.id-a.id);
+ const pages=Math.max(1,Math.ceil(list.length/pageSize));
+ page=Math.min(page,pages-1);
+ $("count").textContent=list.length+" flights";
+ $("page").textContent=(page+1)+" / "+pages;
+ $("prev").disabled=page===0;$("next").disabled=page+1>=pages;
+ const start=page*pageSize;
+ $("rows").replaceChildren(...list.slice(start,start+pageSize).map((f,i)=>row(f,start+i+1)));
+ if(!list.length)$("rows").textContent="No matching flights yet.";
+}
+function go(n){page=n;$("rows").scrollTop=0;render()}
+for(const id of ["side","source","order","search","result"])$(id).oninput=()=>go(0);
+$("prev").onclick=()=>go(page-1);$("next").onclick=()=>go(page+1);
+async function sync(){
+ try{
+  const info=await (await fetch("/state")).json();
+  $("state").textContent=info.mode+"   ·   "+info.action;
+  if(stamp!==info.stamp||selected!==info.selected){
+   if(stamp!==info.stamp)all=await (await fetch("/history")).json();
+   stamp=info.stamp;selected=info.selected;render();
+  }
+ }finally{setTimeout(sync,650)}
+}
+refresh();sync();
+</script>
+</html>

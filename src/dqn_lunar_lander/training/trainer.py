@@ -15,6 +15,7 @@ from dqn_lunar_lander.env import (
     TargetSide,
 )
 
+from ..history import History
 from .checkpoint import load_checkpoint, save_checkpoint, verify_features
 from .logs import TrainingLogs
 from .monitor import TrainingMonitor
@@ -53,6 +54,7 @@ class Trainer:
         self.agent = agent
         self.replay = replay
         self.run_directory = run_directory
+        self.history = History(run_directory.path)
         self.max_episodes = (
             config.training.max_episodes
             if max_episodes is None
@@ -213,6 +215,7 @@ class Trainer:
         total_return = 0.0
         steps = 0
         self._episode_updates = []
+        actions = bytearray()
         epsilon = self.agent.epsilon(self.training_steps)
         while True:
             epsilon = self.agent.epsilon(self.training_steps)
@@ -220,6 +223,7 @@ class Trainer:
             next_observation, reward, terminated, truncated, info = (
                 self.training_environment.step(action)
             )
+            actions.append(action)
             self.replay.add(
                 observation,
                 action,
@@ -261,6 +265,7 @@ class Trainer:
             steps=steps,
             final_x=float(observation[0]),
         )
+        self.history.save("training", self.completed_episodes + 1, context, total_return, decision, actions)
         return record, epsilon
 
     def _validate(self) -> dict:

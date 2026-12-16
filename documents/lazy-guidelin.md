@@ -98,6 +98,15 @@ uv run poe train --config-dir experiments/b-target-relative-42/configs --precisi
 
 Viewer ลองบินด้วยโมเดลที่บันทึกไว้และโหลดน้ำหนักใหม่ระหว่างเที่ยว ตัวเลข Safe และ Target นับเที่ยวที่ดูจบของ checkpoint ปัจจุบันเท่านั้น ใน TensorBoard ดู `Diagnostics/safe_landing_rate_pct`, `Diagnostics/target_success_rate_pct` และ `Validation/Target_Successes` ซึ่งเป็นจำนวนสำเร็จจาก 20 ครั้ง
 
+### เล่นย้อนหลังจาก Flight history
+
+1. เปิด `uv run poe watch --web --run-dir experiments/b-target-relative-42` แล้วเข้า URL ใน Terminal
+2. เลือก Training เพื่อดูเที่ยวที่เทรนจริง หรือ Live previews เพื่อดูเที่ยวที่ Viewer เล่นจบ เลือก Best reward first, Worst reward first หรือ Newest first ได้ คะแนนใช้ Total Reward ต่อเที่ยวและแสดงครั้งละ 50 รายการ
+3. กรองฝั่งซ้าย/ขวา ผลการลงจอด หรือค้นหาเลข episode แล้วกดรายการเพื่อเล่นย้อนหลัง กดรายการเดิมเพื่อเล่นซ้ำ หรือกด Return to live เพื่อกลับไปดูสด
+4. ดู ACTION บนภาพ 0 คือไม่จุดเครื่องยนต์, 1 เครื่องยนต์ซ้าย, 2 เครื่องยนต์หลัก, 3 เครื่องยนต์ขวา ใช้ 1x เพื่อดูทีละ step ตามความเร็วปกติ
+
+ประวัติอยู่ใน `logs/flights.sqlite3` ภายในแต่ละ run เก็บ seed และ action ทุก step รวมการสุ่มระหว่างเทรน ย้อนดูได้โดยไม่ต้องเปิด Viewer ขณะเทรน การกดข้ามก่อนจบหรือเล่นย้อนหลังจะไม่เพิ่มรายการใหม่ เก็บฐานข้อมูลนี้พร้อมโฟลเดอร์ run เมื่อย้ายเครื่อง
+
 ## ทำงานกับ run ที่เลือก
 
 ตั้งตัวแปรนี้ใน Terminal ที่จะรันคำสั่งด้านล่าง เปลี่ยน path ให้ตรงกับงานที่ต้องการ โดยเฉพาะก่อนประเมินจริง

@@ -6,6 +6,7 @@ from functools import lru_cache
 import pygame
 
 SIZE = (1280, 720)
+ACTIONS = ("0   Idle", "1   Left engine", "2   Main engine", "3   Right engine")
 DARK = "#0b1321"
 PANEL = "#142237"
 WHITE = "#f3f7ff"
@@ -57,8 +58,13 @@ def status(flight):
 def draw(canvas, flight, name):
     canvas.fill(DARK)
     text(canvas, "LUNAR LANDER", 20, 14, 27, MINT)
-    text(canvas, flight.run.run_id[:52], 216, 15, 24, MUTED)
-    text(canvas, f"{name.upper()}    /    EP {flight.episode:,}", 945, 14, 27)
+    text(canvas, flight.run.run_id[:32], 216, 15, 24, MUTED)
+    replay = flight.replay
+    episode = replay["episode"] if replay else flight.episode
+    title = "REPLAY" if replay else name.upper()
+    text(canvas, f"{title}    /    EP {episode:,}", 945, 14, 27)
+    action = ACTIONS[flight.actions[-1]] if flight.actions else "Ready"
+    text(canvas, f"ACTION    {action}", 654, 14, 25, AMBER)
     frame = pygame.surfarray.make_surface(flight.env.render().swapaxes(0, 1))
     canvas.blit(pygame.transform.smoothscale(frame, (900, 600)), (20, 45))
     pygame.draw.rect(canvas, PANEL, (940, 45, 320, 600), border_radius=14)
@@ -80,6 +86,14 @@ def draw(canvas, flight, name):
         text(canvas, value, 1110, 205 + 37 * i, 26)
     label, color = status(flight)
     text(canvas, label, 962, 409, 24, color)
+    if replay:
+        text(canvas, f"REPLAY  /  {replay['source'].upper()}", 962, 477, 23, BLUE)
+        text(canvas, f"Recorded reward   {replay['reward']:+.2f}", 962, 515, 24)
+        text(
+            canvas, f"Actions   {flight.steps} / {len(replay['actions'])}", 962, 550, 24
+        )
+        text(canvas, f"Reset seed   {ctx.reset_seed}", 962, 605, 22, MUTED)
+        return
     text(canvas, "PREVIEW  /  THIS CHECKPOINT", 962, 477, 20, MUTED)
     score = flight.score
     for i, (key, n) in enumerate((("Safe", score.safe), ("Target", score.successes))):

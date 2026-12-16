@@ -36,6 +36,7 @@ class Flight:
         self.fps = self.env.metadata["render_fps"]
         self.score = Score()
         self.version = None
+        self.replay = None
 
     def load(self, name):
         path = self.run.path / "checkpoints" / f"{name}.pt"
@@ -68,18 +69,44 @@ class Flight:
         self.obs, info = self.env.reset(options={"episode_case": case})
         self.context = info["episode_context"]
         self.reward = 0.0
+        self.mismatch = False
         self.steps = 0
+        self.actions = bytearray()
         self.result = None
 
     @torch.inference_mode()
     def step(self):
-        action = self.policy(torch.from_numpy(self.obs).unsqueeze(0)).argmax().item()
+        if self.replay is None:
+            action = (
+                self.policy(torch.from_numpy(self.obs).unsqueeze(0)).argmax().item()
+            )
+        else:
+            action = self.replay["actions"][self.steps]
+        self.actions.append(action)
         self.obs, reward, done, timeout, info = self.env.step(action)
         self.steps += 1
         self.reward += reward
         if done or timeout:
             self.result = info["landing_decision"]
-            self.score.add(self.result)
+            if self.replay is None:
+                self.score.add(self.result)
+        if self.replay is not None:
+            self._check_playback()
+
+    def _check_playback(self):
+        recorded_end = self.steps == len(self.replay["actions"])
+        if recorded_end != (self.result is not None) or (
+            recorded_end and abs(self.reward - self.replay["reward"]) > 1e-4
+        ):
+            raise ValueError(
+                "Replay differs from saved flight. Check environment version."
+            )
+
+    def replay_saved(self, row):
+        self.replay = row
+        self.reset(
+            EpisodeCase(f"replay-{row['id']}", TargetSide(row["side"]), row["seed"])
+        )
 
     def close(self):
         self.env.close()

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pygame
 
+from ..history import History
 from .display import BUTTONS, SIZE, button, controls, draw, text
 from .flight import Flight
 
@@ -40,6 +41,7 @@ def command(event):
 class Viewer:
     def __init__(self, flight, selected, speed):
         self.flight = flight
+        self.history = History(flight.run.path)
         self.cases = flight.cases()
         self.selected = selected
         self.speed = speed
@@ -50,14 +52,22 @@ class Viewer:
         self.completed = 0
 
     def handle(self, action):
-        if action == "Quit":
+        if isinstance(action, int):
+            row = self.history.get(action)
+            if row is not None:
+                self.flight.replay_saved(row)
+                self.active = True
+                self.next_at = 0
+                self.paused = False
+        elif action == "Quit":
             self.running = False
         elif action == "Pause":
             self.paused = not self.paused
         elif action in ("1x", "2x", "4x"):
             self.speed = int(action[0])
-        elif action in ("Next", "Best", "Latest"):
-            if action != "Next":
+        elif action in ("Next", "Best", "Latest", "Live"):
+            self.flight.replay = None
+            if action in ("Best", "Latest"):
                 self.selected = action.lower()
             self.active = False
             self.paused = False
@@ -65,6 +75,8 @@ class Viewer:
 
     def advance(self, now):
         if self.paused or now < self.next_at:
+            return
+        if self.flight.replay is not None and (self.flight.result is not None or self.flight.mismatch):
             return
         if not self.active or self.flight.result is not None:
             if not self.flight.load(self.selected):
@@ -74,9 +86,29 @@ class Viewer:
             self.flight.reset(next(self.cases))
             self.active = True
             return
+        self._play_steps(now)
+
+    def _play_steps(self, now):
         for _ in range(self.speed):
-            self.flight.step()
+            try:
+                self.flight.step()
+            except ValueError:
+                if self.flight.replay is None:
+                    raise
+                self.flight.mismatch = True
+                self.paused = True
+                return
             if self.flight.result is not None:
+                if self.flight.replay is not None:
+                    return
+                self.history.save(
+                    self.selected,
+                    self.flight.episode,
+                    self.flight.context,
+                    self.flight.reward,
+                    self.flight.result,
+                    self.flight.actions,
+                )
                 self.completed += 1
                 print(
                     f"Preview {self.completed}: {self.flight.context.target_side.value} "
@@ -90,7 +122,15 @@ class Viewer:
         now = int(time.monotonic() * 1000)
         self.advance(now)
         if self.active:
-            if not self.paused and now >= self.next_at:
+            if self.flight.mismatch:
+                text(
+                    canvas,
+                    "Replay mismatch. Select another flight or return to Live.",
+                    44,
+                    70,
+                    30,
+                )
+            elif not self.paused and now >= self.next_at:
                 draw(canvas, self.flight, self.selected)
         else:
             canvas.fill("#0b1321")

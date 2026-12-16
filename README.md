@@ -91,6 +91,12 @@ Open [the local viewer](http://127.0.0.1:8765) in browser mode. Desktop mode use
 
 The viewer runs a separate greedy policy with paired left/right targets and diagnostic seeds outside the official and validation schedules. The counters include only completed preview flights and reset when the loaded checkpoint changes. Skipping a flight does not count as failure. Training continues independently.
 
+### Flight history and action replay
+
+Open `uv run poe watch --web` and select a completed flight from **Flight history**. The list ranks by total reward, with reverse and newest-first options. Filter by training or live preview, outcome, target side and episode number. Click **Return to live** to follow the checkpoint again. The action label shows the most recent applied command, including during replay.
+
+Each run stores completed training and viewer flights in `logs/flights.sqlite3`, even when the viewer is closed during training. Each record contains the seed, target, outcome, reward and one byte per action. Replays use the saved configuration and action sequence, including exploratory decisions. They never update training or preview scores. Keep the database with its run directory and use the same physics dependencies. Older runs without the database have no replay list until new flights are saved.
+
 ### Best-checkpoint clips
 
 Each time CLI training saves a new best model, a separate CPU worker records two MP4s in `experiments/<run-id>/videos/progress/`. Both sides use the same fixed preview seed across checkpoints. The clips include failures and are excluded from official results and submission quotas. Encoding uses additional CPU and disk space. The training command waits for queued videos before exiting. Use `uv run poe train --no-record-best` to disable recording.
