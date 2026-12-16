@@ -216,10 +216,10 @@ class EnvironmentFactory:
             observation_environment = TargetObservationWrapper(episode_environment)
             landing_environment = LandingWrapper(
                 observation_environment,
-                LandingEvaluator(self._config.environment),
+                LandingEvaluator(self._config.environment, self._config.reward),
             )
             reward_environment = LandingRewardWrapper(landing_environment)
-            return ValidationWrapper(reward_environment)
+            return ValidationWrapper(reward_environment, self._config.reward)
         except Exception:
             env.close()
             raise

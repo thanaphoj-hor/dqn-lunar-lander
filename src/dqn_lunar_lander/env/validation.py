@@ -3,6 +3,8 @@ import math
 import gymnasium as gym
 import numpy as np
 
+from dqn_lunar_lander.config.schemas.reward import RewardConfig
+
 from .contracts import EpisodeContext, EpisodeStatus, LandingDecision
 
 
@@ -11,7 +13,8 @@ class EnvironmentValidationError(RuntimeError):
 
 
 class ValidationWrapper(gym.Wrapper):
-    def __init__(self, env: gym.Env):
+    def __init__(self, env: gym.Env, reward: RewardConfig):
+        self._reward = reward
         super().__init__(env)
         if not isinstance(self.action_space, gym.spaces.Discrete) or (
             self.action_space.n != 4 or self.action_space.start != 0
@@ -82,8 +85,7 @@ class ValidationWrapper(gym.Wrapper):
                 f"episode target {np.float32(context.target_x)}"
             )
 
-    @staticmethod
-    def _validate_decision(decision: LandingDecision) -> None:
+    def _validate_decision(self, decision: LandingDecision) -> None:
         adjustment = decision.reward_adjustment
         if not math.isfinite(adjustment):
             raise EnvironmentValidationError("landing adjustment must be finite")
@@ -92,11 +94,11 @@ class ValidationWrapper(gym.Wrapper):
         if decision.target_success and (
             not decision.safe_landing
             or decision.wrong_zone_landing
-            or adjustment != 200
+            or adjustment != self._reward.success_bonus
         ):
             raise EnvironmentValidationError("target success has inconsistent flags")
-        if decision.wrong_zone_landing and not decision.crash and adjustment != -100:
-            raise EnvironmentValidationError("wrong-zone landing must receive -100")
+        if decision.wrong_zone_landing and not decision.crash and adjustment != self._reward.wrong_zone_adjustment:
+            raise EnvironmentValidationError("wrong-zone landing must receive configured adjustment")
         if (
             decision.status is EpisodeStatus.IN_PROGRESS
             or decision.crash

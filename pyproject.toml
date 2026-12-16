@@ -28,6 +28,7 @@ config = { cmd = "python scripts/run_logged.py config -m dqn_lunar_lander.config
 environment = { cmd = "python scripts/run_logged.py environment -m dqn_lunar_lander.env.check", help = "Validate the wrapped LunarLander environment" }
 train = { cmd = "python scripts/run_logged.py train -m dqn_lunar_lander.training", help = "Train the baseline DQN agent" }
 evaluate = { cmd = "python scripts/run_logged.py evaluate -m dqn_lunar_lander.evaluation", help = "Run the frozen-policy evaluation schedule" }
+analyze = { cmd = "python scripts/run_logged.py analyze -m dqn_lunar_lander.behavior", help = "Audit landing positions and target sensitivity" }
 report = { cmd = "python scripts/run_logged.py report -m dqn_lunar_lander.reporting", help = "Verify results and export reports" }
 record = { cmd = "python scripts/run_logged.py record -m dqn_lunar_lander.evaluation.record", help = "Fill the clip quota with separate demo episodes" }
 lint = { cmd = "python scripts/run_logged.py lint -m ruff check .", help = "Check Python code with Ruff" }

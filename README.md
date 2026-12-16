@@ -6,6 +6,8 @@ Can a lander follow a randomly assigned target while landing safely? This solo D
 
 **Current status** — The 3,000-episode airborne baseline and its 20-case official evaluation are complete. The run recorded 46 target successes during training and 1/20 in evaluation; most official episodes landed safely but outside the assigned zone. See [code analysis](documents/code_analysis.md) for the evidence, interpretation, and limitations.
 
+See the [configuration guide](doc/env/config-guide.md) for all six YAML files. Run `uv run poe analyze --run-dir experiments/<run-id>` for the [behavior audit](documents/code_analysis.md#behavior-audit).
+
 ## Project structure
 
 | File | Purpose |

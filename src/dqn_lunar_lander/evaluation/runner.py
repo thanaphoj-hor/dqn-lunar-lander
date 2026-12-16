@@ -132,8 +132,7 @@ class EvaluationRunner:
             if not self.video_directory.is_relative_to(run_path):
                 raise ValueError("video directory must be inside the run directory")
 
-    def run(self) -> EvaluationResult:
-        schedule = self._load_schedule()
+    def restore_agent(self) -> str:
         checkpoint = load_checkpoint(self.checkpoint_path, map_location="cpu")
         if checkpoint.get("schema_version") != 1:
             raise ValueError("unsupported checkpoint schema version")
@@ -147,7 +146,11 @@ class EvaluationRunner:
         ConfigManager.restore(self.run_directory.path, requested=self.config)
         self.agent.load_state_dict(checkpoint["agent"])
         self.agent.online.eval()
-        checkpoint_hash = hashlib.sha256(self.checkpoint_path.read_bytes()).hexdigest()
+        return hashlib.sha256(self.checkpoint_path.read_bytes()).hexdigest()
+
+    def run(self) -> EvaluationResult:
+        schedule = self._load_schedule()
+        checkpoint_hash = self.restore_agent()
 
         output_path = self.run_directory.path / "evaluation" / "results.csv"
         output_path.parent.mkdir(parents=True, exist_ok=True)

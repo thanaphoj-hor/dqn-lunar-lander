@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from dqn_lunar_lander.config.schemas.environment import EnvironmentConfig
+from dqn_lunar_lander.config.schemas.reward import RewardConfig
 
 from .contracts import (
     EpisodeContext,
@@ -28,7 +29,8 @@ class LandingFacts:
 
 
 class LandingEvaluator:
-    def __init__(self, config: EnvironmentConfig):
+    def __init__(self, config: EnvironmentConfig, reward: RewardConfig):
+        self._reward = reward
         self._config = config
 
     def classify(
@@ -67,7 +69,11 @@ class LandingEvaluator:
         else:
             outcome = EpisodeOutcome.OTHER_FAILURE
 
-        adjustment = 200.0 if target_success else -100.0 if wrong_zone else 0.0
+        adjustment = 0.0
+        if target_success:
+            adjustment = self._reward.success_bonus
+        elif wrong_zone:
+            adjustment = self._reward.wrong_zone_adjustment
         reason = (
             "safe landing in assigned zone"
             if target_success

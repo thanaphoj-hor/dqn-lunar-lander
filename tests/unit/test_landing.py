@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 @pytest.fixture
 def evaluator():
     config = ConfigManager.load(ROOT / "configs")
-    return LandingEvaluator(config.environment)
+    return LandingEvaluator(config.environment, config.reward)
 
 
 @pytest.fixture
