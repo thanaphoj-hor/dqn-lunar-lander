@@ -13,7 +13,7 @@ from dqn_lunar_lander.env import (
     TargetSide,
 )
 
-from .checkpoint import load_checkpoint, save_checkpoint
+from .checkpoint import load_checkpoint, save_checkpoint, verify_features
 from .logs import TrainingLogs
 from .monitor import TrainingMonitor
 from .run_directory import RunDirectory
@@ -70,7 +70,11 @@ class Trainer:
         self.evaluation_cases, self.validation_cases = prepare_schedules(
             run_directory, config
         )
-        self.logs = TrainingLogs(run_directory.path / "logs", tensorboard=tensorboard)
+        self.logs = TrainingLogs(
+            run_directory.path / "logs",
+            tensorboard=tensorboard,
+            include_shaping=config.reward.shaping == "target_relative",
+        )
 
     def _run_episode(self) -> bool:
         """Complete one episode and return whether validation requested a stop."""
@@ -154,6 +158,7 @@ class Trainer:
         )
         if state.get("config_checksum") != checksum:
             raise ValueError("checkpoint configuration checksum does not match")
+        verify_features(state, self.config.environment.features)
         self.agent.load_state_dict(state["agent"])
         self.replay.load_state_dict(state["replay"])
         self._load_environment_state(state["training_environment"])
@@ -185,7 +190,7 @@ class Trainer:
     def _train_episode(self) -> tuple[EpisodeRecord, float]:
         observation, info = self.training_environment.reset()
         context = info["episode_context"]
-        base_return = 0.0
+        base_return = shaping_return = 0.0
         total_return = 0.0
         steps = 0
         self._episode_updates = []
@@ -220,6 +225,7 @@ class Trainer:
                     self._episode_updates.append(metrics)
                     self._recent_updates.append(metrics)
             base_return += info["base_reward"]
+            shaping_return += info.get("shaping_correction", 0.0)
             total_return += reward
             steps += 1
             observation = next_observation
@@ -231,6 +237,7 @@ class Trainer:
             context=context,
             decision=decision,
             base_return=base_return,
+            shaping_return=shaping_return,
             total_return=total_return,
             steps=steps,
             final_x=float(observation[0]),
@@ -326,6 +333,7 @@ class Trainer:
             "config_checksum": (
                 self.run_directory.path / "config_checksum.sha256"
             ).read_text(encoding="utf-8"),
+            "features": self.config.environment.features,
             "agent": self.agent.state_dict(),
             "replay": self.replay.state_dict(),
             "training_environment": self._environment_state(),

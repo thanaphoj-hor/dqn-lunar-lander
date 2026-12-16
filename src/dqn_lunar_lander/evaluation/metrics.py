@@ -160,7 +160,7 @@ def _evaluation_row_values(
     adjustment = float(row["reward_adjustment"])
     total_return = float(row["total_return"])
     episode_id = row.get("episode_id")
-    if not np.isclose(base_return + adjustment, total_return, rtol=0, atol=1e-6):
+    if not np.isclose(base_return + float(row.get("shaping_return", 0)) + adjustment, total_return, rtol=0, atol=1e-6):
         discrepancies.append(f"{episode_id}: return does not reconcile")
     if success != (outcome == f"safe_{side}"):
         discrepancies.append(

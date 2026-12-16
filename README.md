@@ -114,6 +114,8 @@ Use a fresh run directory for each snapshot. To compare a candidate configuratio
 
 ## Training instructions
 
+The default settings reproduce the baseline. Use [independent experiment switches](doc/env/config-guide.md#independent-experiment-switches) to change the distance reward (B), add signed horizontal displacement (C), or enable both. For B alone, set `shaping: target_relative` in `configs/reward.yaml` and keep `relative_x: false` in `configs/environment.yaml`. Run `uv run poe config` followed by `uv run poe train`.
+
 Training runs first validate the wrapped environment and save an immutable configuration snapshot, seed map, dependency/hardware manifest, and separate validation/evaluation schedules. Episode CSV, rolling diagnostics, TensorBoard, warnings, and atomic latest/best/numbered checkpoints are stored under the run directory. Resume with `--resume <run-directory>`; configuration mismatches are rejected.
 
 ## Evaluation instructions

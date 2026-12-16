@@ -31,7 +31,10 @@ def _update_metrics(updates: list[UpdateMetrics], learning_rate: float) -> dict:
 
 
 class TrainingLogs:
-    def __init__(self, directory: Path, *, tensorboard: bool):
+    def __init__(
+        self, directory: Path, *, tensorboard: bool, include_shaping: bool = False
+    ):
+        self.include_shaping = include_shaping
         self.directory = directory
         self.writer = (
             SummaryWriter(log_dir=str(directory / "tensorboard"))
@@ -71,9 +74,10 @@ class TrainingLogs:
         updates: list[UpdateMetrics],
         learning_rate: float,
     ) -> None:
-        self._append_csv(
-            "episodes.csv", {"episode": step, **record.as_row(), "epsilon": epsilon}
-        )
+        row = record.as_row()
+        if not self.include_shaping:
+            row.pop("shaping_return")
+        self._append_csv("episodes.csv", {"episode": step, **row, "epsilon": epsilon})
         if self.writer is None:
             return
         self._scalars(
@@ -81,6 +85,7 @@ class TrainingLogs:
             step,
             {
                 "Total_Return": record.total_return,
+                "Shaping_Return": record.shaping_return,
                 "Base_Return": record.base_return,
                 "Landing_Adjustment": record.decision.reward_adjustment,
                 "Target_Success": float(record.decision.target_success),

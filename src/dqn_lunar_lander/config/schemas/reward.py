@@ -6,6 +6,6 @@ from .base import Settings
 
 
 class RewardConfig(Settings):
-    shaping: Literal["original"]
+    shaping: Literal["original", "target_relative"]
     success_bonus: PositiveFloat
     wrong_zone_adjustment: NegativeFloat

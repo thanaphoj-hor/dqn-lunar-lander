@@ -10,7 +10,7 @@ from pathlib import Path
 from dqn_lunar_lander.agent import DQNAgent
 from dqn_lunar_lander.config import ConfigManager, ProjectConfig
 from dqn_lunar_lander.env import EpisodeCase, EpisodeRecord
-from dqn_lunar_lander.training.checkpoint import load_checkpoint
+from dqn_lunar_lander.training.checkpoint import load_checkpoint, verify_features
 from dqn_lunar_lander.training.run_directory import RunDirectory
 from dqn_lunar_lander.training.schedules import read_episode_schedule
 
@@ -27,6 +27,7 @@ _RESULT_FIELDS = (
     "wrong_zone_landing",
     "crash",
     "base_return",
+    "shaping_return",
     "reward_adjustment",
     "total_return",
     "steps",
@@ -53,7 +54,7 @@ def run_episode(
 ) -> EpisodeRecord:
     observation, info = environment.reset(options={"episode_case": case})
     context = info["episode_context"]
-    base_return = 0.0
+    base_return = shaping_return = 0.0
     total_return = 0.0
     steps = 0
     recorder = (
@@ -77,6 +78,7 @@ def run_episode(
             action = agent.select_action(observation, epsilon=0.0)
             observation, reward, terminated, truncated, info = environment.step(action)
             base_return += info["base_reward"]
+            shaping_return += info.get("shaping_correction", 0.0)
             total_return += reward
             steps += 1
             finished = terminated or truncated
@@ -98,6 +100,7 @@ def run_episode(
         context=context,
         decision=info["landing_decision"],
         base_return=base_return,
+        shaping_return=shaping_return,
         total_return=total_return,
         steps=steps,
         final_x=float(observation[0]),
@@ -144,6 +147,7 @@ class EvaluationRunner:
         if checkpoint.get("config_checksum") != expected_checksum:
             raise ValueError("checkpoint configuration checksum does not match")
         ConfigManager.restore(self.run_directory.path, requested=self.config)
+        verify_features(checkpoint, self.config.environment.features)
         self.agent.load_state_dict(checkpoint["agent"])
         self.agent.online.eval()
         return hashlib.sha256(self.checkpoint_path.read_bytes()).hexdigest()

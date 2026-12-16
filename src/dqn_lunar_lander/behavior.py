@@ -84,6 +84,8 @@ def trial(env, agent, geometry, side, seed):
     while True:
         inputs = np.stack([obs, obs])
         inputs[:, 8] = (geometry.left_center, geometry.right_center)
+        if inputs.shape[1] == 10:
+            inputs[:, 9] = inputs[:, 8] - inputs[:, 0]
         left, right = agent.online(torch.from_numpy(inputs).to(agent.device))
         flips += int(left.argmax() != right.argmax())
         q_delta += (left - right).abs().mean().item()

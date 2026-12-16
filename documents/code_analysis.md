@@ -11,7 +11,7 @@ Run `uv run poe analyze --run-dir experiments/<run-id>` with a saved config snap
 | training / evaluation → left / right | Group by assigned target. Safe and target rates use all episodes on that side. Unsafe includes crashes, timeouts and other failures. |
 | correct / opposite / gap / outer | Safe landings only. Gap lies between the pads. Outer lies beyond both. The audit checks the logged outcome and success against float32 zone boundaries. |
 | safe_mean_x / safe_mean_abs_error | Mean landing position and mean absolute distance from the assigned center among safe landings. Empty groups yield null. |
-| action_flip_rate | Fraction of visited states where changing only target_x changes the greedy action. Each step has equal weight. |
+| action_flip_rate | Fraction of visited states where changing the assigned target changes the greedy action (recompute relative_x when C is enabled). Each step has equal weight. |
 | mean_abs_q_delta | Absolute Q difference averaged over actions and steps. A common shift across all actions can leave the chosen action unchanged. |
 | mean_delta_x / both_safe_mean_delta_x | Mean final x for right minus left using matched reset seeds. The first includes failures. The second keeps pairs with two safe landings. Perfect center placement gives +0.60 with baseline geometry. |
 | pairs | Per-seed positions, safety, success, step counts, action flips and Q differences for both rollouts. |

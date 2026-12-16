@@ -2,6 +2,23 @@
 
 These tables describe the six files in [configs](../../configs). Values are the checked-in baseline. Run `uv run poe config` to validate edits before starting a new run. Resume and official evaluation compare the requested settings against the saved snapshot. The behavior audit reads the snapshot directly. Keep each experiment in its own run directory.
 
+## Independent experiment switches
+
+Edit only the two keys below in the source YAML files. Leave the baseline feature list and input size in place. Start a new run for each combination. The snapshot records the resolved dimensions and feature order.
+
+| Mode | reward.yaml → shaping | environment.yaml → relative_x | Inputs |
+|---|---|---|---|
+| Baseline | `original` | `false` | 9 |
+| B | `target_relative` | `false` | 9 |
+| C | `original` | `true` | 10 |
+| B + C | `target_relative` | `true` | 10 |
+
+**B** replaces the midpoint distance term by adding the change in `100 × (hypot(x, y) − hypot(x − target_x, y))` to each nonterminal reward. The wrapper initializes this offset on reset and applies zero correction on termination or truncation. Fuel, tilt, speed, contacts and the landing adjustment stay unchanged. For B runs, reconcile `total_return = base_return + shaping_return + reward_adjustment`. The original training CSV omits the zero shaping column. Compare target and safe rates across reward modes because return scales differ.
+
+**C** appends signed horizontal displacement at index 9. Index 8 remains the assigned center. A positive displacement means the target is to the right. Paired probes recompute displacement when swapping targets.
+
+For an existing experiment, use its saved settings even if the source YAML files have returned to baseline. For example, resume with `uv run poe train --resume experiments/<id> --config-dir experiments/<id>/configs`. The same `--config-dir` option applies to evaluation.
+
 ## environment.yaml
 
 | Key | Baseline | Purpose |
@@ -10,7 +27,8 @@ These tables describe the six files in [configs](../../configs). Values are the 
 | `start_mode` | air | The factory currently supports airborne starts only. Setting ground cannot enable takeoff yet. |
 | `terrain` | flat | Fixed flat surface for both pads and the space between them. |
 | `action_count` | 4 | Fixed number of actions, matching the four Q outputs. |
-| `features` | x, y, vx, vy, angle, angular_velocity, left_contact, right_contact, target_x | Fixed observation order. Index 8 holds the assigned center in the same coordinates as x. |
+| `relative_x` | false | Enable C to append target_x − x and expand the network input automatically. |
+| `features` | x, y, vx, vy, angle, angular_velocity, left_contact, right_contact, target_x | Baseline observation order. Index 8 holds the assigned center in the same coordinates as x. |
 | `left_center` | -0.30 | Center of the left pad in normalized x coordinates. |
 | `right_center` | 0.30 | Center of the right pad in normalized x coordinates. |
 | `zone_width` | 0.30 | Full width of each pad. Inclusive intervals are [-0.45, -0.15] and [0.15, 0.45]. |
@@ -25,7 +43,7 @@ These tables describe the six files in [configs](../../configs). Values are the 
 
 | Key | Baseline | Purpose |
 |---|---|---|
-| `shaping` | original | Keeps Gymnasium's original shaping, including its distance term relative to the midpoint. |
+| `shaping` | original | Use original for midpoint distance or target_relative for B. |
 | `success_bonus` | 200.0 | Positive amount added once for a safe landing inside the assigned pad. |
 | `wrong_zone_adjustment` | -100.0 | Negative amount added once for a non-crash landing outside the assigned pad, including unsafe landings. |
 
@@ -36,7 +54,7 @@ Crashes, exits, airborne timeouts and unsafe landings inside the pad receive zer
 | Key | Baseline | Purpose |
 |---|---|---|
 | `algorithm` | dqn | Fixed standard DQN update using the target network for next-state values. |
-| `input_dim` | 9 | Input size matching the observation features. |
+| `input_dim` | 9 | Base input size. C resolves this to 10. |
 | `hidden_layers` | [128, 128] | Number of neurons in each successive hidden layer. |
 | `output_dim` | 4 | One Q estimate for each discrete action. |
 | `activation` | relu | Fixed hidden-layer activation. |

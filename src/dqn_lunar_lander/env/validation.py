@@ -13,7 +13,7 @@ class EnvironmentValidationError(RuntimeError):
 
 
 class ValidationWrapper(gym.Wrapper):
-    def __init__(self, env: gym.Env, reward: RewardConfig):
+    def __init__(self, env: gym.Env, reward: RewardConfig, input_dim: int = 9):
         self._reward = reward
         super().__init__(env)
         if not isinstance(self.action_space, gym.spaces.Discrete) or (
@@ -24,11 +24,11 @@ class ValidationWrapper(gym.Wrapper):
             )
         if (
             not isinstance(self.observation_space, gym.spaces.Box)
-            or self.observation_space.shape != (9,)
+            or self.observation_space.shape != (input_dim,)
             or self.observation_space.dtype != np.dtype(np.float32)
         ):
             raise EnvironmentValidationError(
-                "wrapped environment must expose nine float32 observations"
+                f"wrapped environment must expose {input_dim} float32 observations"
             )
 
     def reset(self, *, seed: int | None = None, options: dict | None = None):
@@ -44,7 +44,9 @@ class ValidationWrapper(gym.Wrapper):
 
     def step(self, action):
         if not self.action_space.contains(action):
-            raise ValueError(f"invalid action {action!r}; expected an integer from 0 to 3")
+            raise ValueError(
+                f"invalid action {action!r}; expected an integer from 0 to 3"
+            )
 
         observation, reward, terminated, truncated, info = self.env.step(action)
         info = dict(info)
@@ -62,8 +64,8 @@ class ValidationWrapper(gym.Wrapper):
         self._validate_reward(reward, info)
         return observation, reward, terminated, truncated, info
 
-    @staticmethod
     def _validate_observation(
+        self,
         observation: np.ndarray,
         context: EpisodeContext,
         *,
@@ -73,12 +75,19 @@ class ValidationWrapper(gym.Wrapper):
             raise EnvironmentValidationError(
                 f"{stage} observation must be a NumPy array"
             )
-        if observation.shape != (9,) or observation.dtype != np.dtype(np.float32):
+        if (
+            observation.shape != self.observation_space.shape
+            or observation.dtype != np.dtype(np.float32)
+        ):
             raise EnvironmentValidationError(
-                f"{stage} observation must have shape (9,) and dtype float32"
+                f"{stage} observation must have shape {self.observation_space.shape} and dtype float32"
             )
         if not np.isfinite(observation).all():
-            raise EnvironmentValidationError(f"{stage} observation contains non-finite values")
+            raise EnvironmentValidationError(
+                f"{stage} observation contains non-finite values"
+            )
+        if observation.size == 10 and observation[9] != observation[8] - observation[0]:
+            raise EnvironmentValidationError("relative_x must equal target_x - x")
         if observation[8] != np.float32(context.target_x):
             raise EnvironmentValidationError(
                 f"{stage} target feature {observation[8]} does not match "
@@ -90,15 +99,23 @@ class ValidationWrapper(gym.Wrapper):
         if not math.isfinite(adjustment):
             raise EnvironmentValidationError("landing adjustment must be finite")
         if decision.crash and (decision.target_success or decision.safe_landing):
-            raise EnvironmentValidationError("crash decision cannot be safe or successful")
+            raise EnvironmentValidationError(
+                "crash decision cannot be safe or successful"
+            )
         if decision.target_success and (
             not decision.safe_landing
             or decision.wrong_zone_landing
             or adjustment != self._reward.success_bonus
         ):
             raise EnvironmentValidationError("target success has inconsistent flags")
-        if decision.wrong_zone_landing and not decision.crash and adjustment != self._reward.wrong_zone_adjustment:
-            raise EnvironmentValidationError("wrong-zone landing must receive configured adjustment")
+        if (
+            decision.wrong_zone_landing
+            and not decision.crash
+            and adjustment != self._reward.wrong_zone_adjustment
+        ):
+            raise EnvironmentValidationError(
+                "wrong-zone landing must receive configured adjustment"
+            )
         if (
             decision.status is EpisodeStatus.IN_PROGRESS
             or decision.crash
@@ -110,14 +127,25 @@ class ValidationWrapper(gym.Wrapper):
 
     @staticmethod
     def _validate_reward(reward: float, info: dict) -> None:
-        required = ("base_reward", "landing_adjustment", "total_reward")
+        required = (
+            "base_reward",
+            "shaping_correction",
+            "landing_adjustment",
+            "total_reward",
+        )
         if any(key not in info for key in required):
             raise EnvironmentValidationError("step is missing reward components")
         values = (float(reward), *(float(info[key]) for key in required))
         if not all(math.isfinite(value) for value in values):
             raise EnvironmentValidationError("reward components must be finite")
-        actual, base_reward, adjustment, total = values
-        if not math.isclose(base_reward + adjustment, total, rel_tol=0, abs_tol=1e-6):
-            raise EnvironmentValidationError("base reward and adjustment do not sum to total")
+        actual, base_reward, correction, adjustment, total = values
+        if not math.isclose(
+            base_reward + correction + adjustment, total, rel_tol=0, abs_tol=1e-6
+        ):
+            raise EnvironmentValidationError(
+                "base reward and adjustment do not sum to total"
+            )
         if not math.isclose(actual, total, rel_tol=0, abs_tol=1e-6):
-            raise EnvironmentValidationError("returned reward differs from recorded total")
+            raise EnvironmentValidationError(
+                "returned reward differs from recorded total"
+            )

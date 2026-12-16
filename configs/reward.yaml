@@ -1,4 +1,4 @@
-shaping: original
+shaping: original  # B: set to target_relative to shift the position potential.
 success_bonus: 200.0
 # Applied once to a non-crash landing outside the assigned zone, even if unsafe.
 wrong_zone_adjustment: -100.0

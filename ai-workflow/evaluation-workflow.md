@@ -17,7 +17,7 @@ Run each scheduled episode once. Verify observation index 8 matches the assigned
 - Save one CSV row per scheduled ID with target, reset seed, exclusive outcome, success, safe landing, wrong zone, crash, episode return, and step count.
 - Verify 20 unique IDs and ten per side. Build the heatmap from safe left, safe right, safe outside both zones, and other failure. Each row totals ten. The two correct-side cells must sum to all successes.
 - Report successes out of 20 and out of ten per side, the absolute gap in percentage points, mean and standard deviation of returns, and mean steps. Compute safe, wrong-zone, and crash rates independently over 20 trials.
-- Check that original return plus landing adjustment equals total return. Keep training curves separate from frozen-policy metrics.
+- Check that original return plus shaping correction and landing adjustment equals total return. Treat a missing shaping column in legacy results as zero. Keep training curves separate from frozen-policy metrics.
 
 ## 4. Prepare evidence
 

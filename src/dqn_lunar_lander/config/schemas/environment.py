@@ -22,6 +22,7 @@ class EnvironmentConfig(Settings):
     start_mode: Literal["air", "ground"]
     terrain: Literal["flat"]
     action_count: Literal[4]
+    relative_x: bool = False
     features: Annotated[tuple[str, ...], YamlSequence]
     left_center: float = Field(gt=-1, lt=0)
     right_center: float = Field(gt=0, lt=1)
@@ -35,7 +36,8 @@ class EnvironmentConfig(Settings):
 
     @model_validator(mode="after")
     def validate_geometry(self):
-        if self.features != FEATURES:
+        expected = FEATURES + (("relative_x",) if self.relative_x else ())
+        if self.features != expected:
             raise ValueError("features must match the ordered baseline observation")
         half = self.zone_width / 2
         if not (

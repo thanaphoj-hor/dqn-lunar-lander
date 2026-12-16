@@ -107,3 +107,13 @@ def test_training_rolling_verifier_checks_six_rates_and_missing_side_is_na():
     assert not verification.passed
     assert "left_target_success_rate_pct does not match raw episode rows" in verification.discrepancies
     assert "right_target_success_rate_pct should be N/A" not in verification.discrepancies
+
+
+def test_shaping_reconciliation(balanced_results):
+    row = balanced_results[0]
+    row["shaping_return"] = 12.5
+    row["total_return"] += 12.5
+    metrics = calculate_evaluation_metrics(balanced_results)
+    assert verify_evaluation_metrics(balanced_results, metrics).passed
+    row["shaping_return"] = 0
+    assert not verify_evaluation_metrics(balanced_results, metrics).passed

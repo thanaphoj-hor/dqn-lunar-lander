@@ -2,6 +2,7 @@ env_id: LunarLander-v3
 start_mode: air
 terrain: flat
 action_count: 4
+relative_x: false  # C: automatically append target_x - x and expand DQN input.
 features: [x, y, vx, vy, angle, angular_velocity, left_contact, right_contact, target_x]
 left_center: -0.30
 right_center: 0.30

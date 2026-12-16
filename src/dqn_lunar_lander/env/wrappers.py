@@ -1,3 +1,5 @@
+from math import hypot
+
 import gymnasium as gym
 
 from .contracts import EpisodeStatus, LandingDecision
@@ -44,13 +46,24 @@ class LandingWrapper(gym.Wrapper):
 
 
 class LandingRewardWrapper(gym.Wrapper):
-    def __init__(self, env: gym.Env):
+    def __init__(self, env: gym.Env, *, target_relative: bool = False):
+        self._target_relative = target_relative
+        self._previous_offset = 0.0
         super().__init__(env)
         self._adjusted = False
 
     def reset(self, *, seed: int | None = None, options: dict | None = None):
         self._adjusted = False
-        return self.env.reset(seed=seed, options=options)
+        observation, info = self.env.reset(seed=seed, options=options)
+        if self._target_relative:
+            self._previous_offset = self._position_offset(observation)
+        return observation, info
+
+    @staticmethod
+    def _position_offset(observation) -> float:
+        """Target potential minus Gymnasium's original position potential."""
+        x, y, target = map(float, (observation[0], observation[1], observation[8]))
+        return 100.0 * (hypot(x, y) - hypot(x - target, y))
 
     def step(self, action):
         if self._adjusted:
@@ -64,7 +77,13 @@ class LandingRewardWrapper(gym.Wrapper):
             if decision.status is not EpisodeStatus.IN_PROGRESS
             else 0.0
         )
-        total_reward = base_reward + adjustment
+        correction = 0.0
+        if self._target_relative and not (terminated or truncated):
+            offset = self._position_offset(observation)
+            correction = offset - self._previous_offset
+            self._previous_offset = offset
+        total_reward = base_reward + correction + adjustment
+        info["shaping_correction"] = correction
         info["base_reward"] = base_reward
         info["landing_adjustment"] = adjustment
         info["total_reward"] = total_reward

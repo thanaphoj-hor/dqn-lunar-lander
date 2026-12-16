@@ -110,6 +110,7 @@ class EpisodeRecord:
     total_return: float
     steps: int
     final_x: float
+    shaping_return: float = 0.0
 
     def __post_init__(self):
         if self.decision.status is EpisodeStatus.IN_PROGRESS:
@@ -122,10 +123,10 @@ class EpisodeRecord:
             raise ValueError("steps must be a non-negative integer")
         if not math.isfinite(self.base_return) or not math.isfinite(self.total_return):
             raise ValueError("episode returns must be finite")
-        expected_total = self.base_return + self.decision.reward_adjustment
+        expected_total = self.base_return + self.shaping_return + self.decision.reward_adjustment
         if not math.isclose(self.total_return, expected_total, rel_tol=0, abs_tol=1e-6):
             raise ValueError(
-                "total_return must equal base_return plus landing adjustment"
+                "total_return must equal base_return plus shaping and landing adjustment"
             )
         if not math.isfinite(self.final_x):
             raise ValueError("final_x must be finite")
@@ -142,6 +143,7 @@ class EpisodeRecord:
             "wrong_zone_landing": self.decision.wrong_zone_landing,
             "crash": self.decision.crash,
             "base_return": self.base_return,
+            "shaping_return": self.shaping_return,
             "reward_adjustment": self.decision.reward_adjustment,
             "total_return": self.total_return,
             "steps": self.steps,

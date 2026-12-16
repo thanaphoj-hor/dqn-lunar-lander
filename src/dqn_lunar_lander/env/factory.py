@@ -213,13 +213,20 @@ class EnvironmentFactory:
                 target_seed_sequence=self._target_seed_sequence.spawn(1)[0],
                 terrain_builder=self._terrain_builder,
             )
-            observation_environment = TargetObservationWrapper(episode_environment)
+            observation_environment = TargetObservationWrapper(
+                episode_environment, relative_x=self._config.environment.relative_x
+            )
             landing_environment = LandingWrapper(
                 observation_environment,
                 LandingEvaluator(self._config.environment, self._config.reward),
             )
-            reward_environment = LandingRewardWrapper(landing_environment)
-            return ValidationWrapper(reward_environment, self._config.reward)
+            reward_environment = LandingRewardWrapper(
+                landing_environment,
+                target_relative=self._config.reward.shaping == "target_relative",
+            )
+            return ValidationWrapper(
+                reward_environment, self._config.reward, self._config.dqn.input_dim
+            )
         except Exception:
             env.close()
             raise
@@ -239,4 +246,6 @@ class EnvironmentFactory:
             or observation_space.shape != (8,)
             or observation_space.dtype != np.dtype(np.float32)
         ):
-            raise ValueError("LunarLander must expose the original eight float32 inputs")
+            raise ValueError(
+                "LunarLander must expose the original eight float32 inputs"
+            )
