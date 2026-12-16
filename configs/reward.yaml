@@ -1,14 +1,14 @@
-# Defaults in comments refer to the checked-in baseline configuration.
+# Each setting's comment explains its purpose, then gives the checked-in baseline default.
 
 # Position shaping
-shaping: original  # Default: original; target_relative enables B shaping.
+shaping: original  # Chooses the position-based reward signal: game-native or relative to the assigned target. Default: original.
 
 # Landing adjustments
-success_bonus: 200.0  # Default: 200.0 for a safe landing inside the assigned zone.
-wrong_zone_adjustment: -100.0  # Default: -100.0 for a non-crash landing outside the assigned zone.
+success_bonus: 200.0  # One-time reward added for a safe landing inside the assigned target zone. Default: 200.0.
+wrong_zone_adjustment: -100.0  # One-time adjustment for any non-crash landing outside the assigned zone, even if unsafe. Default: -100.0.
 
 # Precision landing (opt-in with train --precision)
-precision_enabled: false  # Default: false.
-center_tolerance: 0.05  # Default: 0.05 normalized x from the assigned center.
-precision_bonus: 50.0  # Default: 50.0 for a qualifying centered landing.
-precision_penalty: -50.0  # Default: -50.0 for an in-zone landing missing precision conditions.
+precision_enabled: false  # Enables the extra adjustment for landing close to the assigned pad center. Default: false.
+center_tolerance: 0.05  # Maximum horizontal distance from pad center at first contact and at rest. Default: 0.05.
+precision_bonus: 50.0  # Additional reward when an in-zone landing meets all precision conditions. Default: 50.0.
+precision_penalty: -50.0  # Adjustment when landing in-zone but failing any precision condition. Default: -50.0.

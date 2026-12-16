@@ -1,10 +1,11 @@
 # Official evaluation uses a separate seed stream from validation.
+# Each setting's comment explains its purpose, then gives the checked-in baseline default.
 
 # Trial quotas
-episodes: 20  # Default: 20 official trials.
-left_episodes: 10  # Default: 10 left-target trials.
-right_episodes: 10  # Default: 10 right-target trials.
+episodes: 20  # Total number of fixed official evaluation trials. Default: 20.
+left_episodes: 10  # Required number of trials assigned to the left target. Default: 10.
+right_episodes: 10  # Required number of trials assigned to the right target. Default: 10.
 
 # Policy and schedule
-epsilon: 0.0  # Default: 0.0; greedy actions only.
-schedule_file: evaluation_schedule.csv  # Default: evaluation_schedule.csv.
+epsilon: 0.0  # Random-action probability during evaluation; zero makes the policy greedy. Default: 0.0.
+schedule_file: evaluation_schedule.csv  # Fixed filename for the saved assignments and reset seeds. Default: evaluation_schedule.csv.

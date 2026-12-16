@@ -1,22 +1,22 @@
-# Defaults in comments refer to the checked-in baseline configuration.
+# Each setting's comment explains its purpose, then gives the checked-in baseline default.
 
 # Mode and spawn
-enabled: false  # Default: false; Extra B is opt-in.
-start_x: 0.0  # Default: 0.0 normalized x.
-include_takeoff_progress: true  # Default: true; append progress to observations when enabled.
+enabled: false  # Enables the ground-start, takeoff tracking, and Extra B rewards. Default: false.
+start_x: 0.0  # Horizontal spawn location on the ground in normalized coordinates. Default: 0.0.
+include_takeoff_progress: true  # Adds normalized launch progress to the policy observation when Extra B is active. Default: true.
 
 # Takeoff detection and reward
-takeoff_height_gain: 0.10  # Default: 0.10 normalized height above spawn.
-takeoff_consecutive_steps: 5  # Default: 5 consecutive qualifying steps.
-pre_takeoff_sleep_reward: 0.0  # Default: 0.0; replace sleep reward before takeoff.
-takeoff_bonus: 10.0  # Default: 10.0 once takeoff is confirmed.
-stationary_penalty_per_step: -1.0  # Default config: -1.0; schema fallback if omitted: -0.1.
+takeoff_height_gain: 0.10  # Minimum rise above spawn height required to qualify as airborne. Default: 0.10.
+takeoff_consecutive_steps: 5  # Consecutive qualifying steps required before takeoff is confirmed. Default: 5.
+pre_takeoff_sleep_reward: 0.0  # Replaces the game's sleep reward before launch so resting on the ground is not mistaken for success. Default: 0.0.
+takeoff_bonus: 10.0  # One-time reward given when the takeoff condition is first confirmed. Default: 10.0.
+stationary_penalty_per_step: -1.0  # Penalty per step while grounded, nearly motionless, and not launched. Default config: -1.0; schema fallback if omitted: -0.1.
 
 # Center-height rewards
-center_height_ratio: 0.75  # Default: 0.75 of the ground-to-map-top height.
-center_height_bonus: 50.0  # Default: 50.0 once the center-height target is reached.
-height_progress_reward_scale: 200.0  # Default: 200.0 per unit of new normalized height in the center area.
+center_height_ratio: 0.75  # Height target as a fraction of the ground-to-map-top distance, checked near map center. Default: 0.75.
+center_height_bonus: 50.0  # One-time reward for reaching the center-height target. Default: 50.0.
+height_progress_reward_scale: 200.0  # Reward scale for each new episode-high normalized height reached in the center area. Default: 200.0.
 
 # High-altitude limit
-max_altitude_ratio: 0.8  # Default: 0.8 of the ground-to-map-top height.
-high_altitude_penalty_per_step: -1.0  # Default: -1.0 per airborne step above the limit.
+max_altitude_ratio: 0.8  # Fraction of ground-to-map-top height above which the high-altitude penalty starts. Default: 0.8.
+high_altitude_penalty_per_step: -1.0  # Reward adjustment on each airborne step above max_altitude_ratio. Default: -1.0.

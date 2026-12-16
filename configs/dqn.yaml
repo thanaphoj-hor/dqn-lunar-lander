@@ -1,25 +1,25 @@
-# Defaults in comments refer to the checked-in baseline configuration.
+# Each setting's comment explains its purpose, then gives the checked-in baseline default.
 
 # Algorithm
-algorithm: double_dqn  # Default: dqn; or double_dqn for Double DQN.
+algorithm: double_dqn  # Chooses the Q-learning target calculation (standard or Double DQN). Default: dqn.
 
 # Network
-input_dim: 9  # Default: 9; resolved from the enabled observation features.
-hidden_layers: [128, 128]  # Default: [128, 128].
-output_dim: 4  # Default: 4; one output per discrete action.
-activation: relu  # Default: relu.
+input_dim: 9  # Number of observation values fed to the network; derived from enabled features. Default: 9.
+hidden_layers: [128, 128]  # Neuron count in each hidden layer, in order. Default: [128, 128].
+output_dim: 4  # Number of Q-values, one for each discrete action. Default: 4.
+activation: relu  # Nonlinear function applied in hidden layers. Default: relu.
 
 # Learning
-optimizer: adam  # Default: adam.
-loss: smooth_l1  # Default: smooth_l1.
-loss_beta: 1.0  # Default: 1.0.
-learning_rate: 0.0005  # Default: 0.0005.
-gamma: 0.99  # Default: 0.99.
-max_grad_norm: 10.0  # Default: 10.0.
+optimizer: adam  # Optimizer that updates the online network's weights. Default: adam.
+loss: smooth_l1  # Error function comparing predicted Q-values with training targets. Default: smooth_l1.
+loss_beta: 1.0  # Smooth L1 error threshold between its quadratic and linear regions. Default: 1.0.
+learning_rate: 0.0005  # Step size used by the optimizer for each weight update. Default: 0.0005.
+gamma: 0.99  # Weight given to future rewards when calculating the learning target. Default: 0.99.
+max_grad_norm: 10.0  # Clips gradients above this norm to limit large updates. Default: 10.0.
 
 # Experience replay and target network
-replay_capacity: 100000  # Default: 100000 transitions.
-batch_size: 64  # Default: 64 transitions per update.
-warmup_steps: 5000  # Default: 5000 steps before learning and epsilon decay.
-update_every_steps: 4  # Default: update every 4 environment steps.
-target_copy_every_updates: 500  # Default: copy target weights every 500 updates.
+replay_capacity: 100000  # Maximum number of past transitions retained for sampling. Default: 100000.
+batch_size: 64  # Number of replay transitions used in each learning update. Default: 64.
+warmup_steps: 5000  # Environment steps collected before learning and epsilon decay begin. Default: 5000.
+update_every_steps: 4  # How often, in environment steps, to attempt a learning update. Default: 4.
+target_copy_every_updates: 500  # Learning updates between copies of online weights to the target network. Default: 500.

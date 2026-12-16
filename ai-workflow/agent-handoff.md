@@ -6,7 +6,7 @@
 
 - The airborne environment, reward package, DQN/replay, configuration snapshots, training and recovery, validation, frozen evaluation, video recording, metrics verification, reporting, and CLI are implemented.
 - Optional Extra B ground takeoff and reward shaping are implemented. Double DQN is available alongside standard DQN. TensorBoard logs per-episode and cumulative reward; cumulative totals resume from `episodes.csv`.
-- All seven configuration YAML files are organized into sections and document the checked-in baseline defaults inline. The schema fallback for `extra_b.stationary_penalty_per_step` remains −0.1 while `configs/extra_b.yaml` specifies −1.0.
+- All seven configuration YAML files are organized into sections; each setting's inline comment explains its purpose before stating the checked-in baseline default. The schema fallback for `extra_b.stationary_penalty_per_step` remains −0.1 while `configs/extra_b.yaml` specifies −1.0.
 - The documented historical baseline completed 3,000 episodes and 922,005 training steps. Its official 20-case evaluation recorded 1 target success (1/10 left, 0/10 right); it is evidence from one small evaluation, not a general performance claim.
 - Historical run artifacts, including the checkpoint, CSVs, and real policy videos, are not included in this checkout. Do not claim those outputs can be reproduced locally without restoring or rerunning the experiment.
 - `target_relative` shaping and optional `relative_x` observation input are implemented but need controlled performance comparisons. Extra B is optional and its policy effect has not been established.

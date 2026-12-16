@@ -1,24 +1,24 @@
-# Defaults in comments refer to the checked-in baseline configuration.
+# Each setting's comment explains its purpose, then gives the checked-in baseline default.
 
 # Environment
-env_id: LunarLander-v3  # Default: LunarLander-v3.
-start_mode: air  # Default: air; Extra B uses ground starts.
-terrain: flat  # Default: flat.
-action_count: 4  # Default: 4 discrete actions.
-max_episode_steps: 1500  # Default: 1000 steps per episode (Gymnasium TimeLimit).
-horizontal_exit_limit: 1.0  # Default: 1.0; horizontal exit boundary.
+env_id: LunarLander-v3  # Selects the Gymnasium game and physics. Default: LunarLander-v3.
+start_mode: air  # Chooses an airborne reset or a ground reset (requires Extra B). Default: air.
+terrain: flat  # Selects the surface layout used for the pads and center area. Default: flat.
+action_count: 4  # Number of discrete engine actions available to the policy. Default: 4.
+max_episode_steps: 1500  # Per-episode step limit; reaching it truncates the episode. Default: 1000.
+horizontal_exit_limit: 1.0  # Absolute horizontal position at which leaving the map ends the episode. Default: 1.0.
 
 # Observation
-relative_x: false  # Default: false; true appends target_x - x and expands DQN input.
-features: [x, y, vx, vy, angle, angular_velocity, left_contact, right_contact, target_x]  # Default: this ordered 9-feature baseline.
-max_abs_velocity: 0.10  # Default: 0.10; limit for vx, vy, and angular velocity in observation units.
+relative_x: false  # Adds target_x - x as an extra policy input when enabled. Default: false.
+features: [x, y, vx, vy, angle, angular_velocity, left_contact, right_contact, target_x]  # Observation values and their input order; extra features are appended. Default: this ordered 9-feature list.
+max_abs_velocity: 0.10  # Maximum absolute vx, vy, and angular velocity for safe landing; Extra B uses it to detect stillness. Default: 0.10.
 
 # Target pads and assignment
-left_center: -0.30  # Default: -0.30 normalized x.
-right_center: 0.30  # Default: 0.30 normalized x.
-zone_width: 0.30  # Default: 0.30 normalized x.
-left_probability: 0.5  # Default: 0.5; fixed by the schema.
+left_center: -0.30  # Center of the left landing zone in normalized horizontal coordinates. Default: -0.30.
+right_center: 0.30  # Center of the right landing zone in normalized horizontal coordinates. Default: 0.30.
+zone_width: 0.30  # Full horizontal width of each landing zone. Default: 0.30.
+left_probability: 0.5  # Chance of assigning the left target during random training sampling; schema fixes this at 0.5. Default: 0.5.
 
 # Landing safety and checks
-max_tilt_degrees: 10.0  # Default: 10.0 degrees.
-terrain_check_seeds: 100  # Default: 100 planned terrain-check seeds.
+max_tilt_degrees: 10.0  # Maximum absolute body angle that still qualifies as a safe landing. Default: 10.0 degrees.
+terrain_check_seeds: 100  # Planned number of seeds for terrain checks; not currently read at runtime. Default: 100.

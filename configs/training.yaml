@@ -1,32 +1,32 @@
-# Defaults in comments refer to the checked-in baseline configuration.
+# Each setting's comment explains its purpose, then gives the checked-in baseline default.
 
 # Reproducibility and run limits
-master_seed: 42  # Default: 42; derives independent named random streams.
-max_episodes: 1500  # Default: 3000 episodes.
-max_minutes: 90  # Default: 90 minutes, including validation and elapsed time on resume.
+master_seed: 42  # Root seed used to derive independent random streams for training and evaluation. Default: 42.
+max_episodes: 1500  # Maximum training episodes before the run stops, unless the time limit is reached first. Default: 3000.
+max_minutes: 90  # Wall-clock limit for the whole run, including validation and time spent before resuming. Default: 90.
 
 # Exploration
-epsilon_schedule: linear  # Default: linear.
-epsilon_start: 1.0  # Default: 1.0 random-action probability.
-epsilon_end: 0.05  # Default: 0.05 random-action probability after decay.
-epsilon_decay_steps: 100000  # Default: 100000 training steps after replay warm-up.
+epsilon_schedule: linear  # Shape of the random-action probability decay after replay warm-up. Default: linear.
+epsilon_start: 1.0  # Random-action probability at the beginning of exploration decay. Default: 1.0.
+epsilon_end: 0.05  # Random-action probability after exploration decay completes. Default: 0.05.
+epsilon_decay_steps: 100000  # Training steps over which epsilon moves from start to end after warm-up. Default: 100000.
 
 # Validation and early stopping
-validation_episodes: 20  # Default: 20 trials, split evenly by target side.
-validate_every_episodes: 50  # Default: validate every 50 training episodes.
-patience_checks: 10  # Default: 10 checks after exploration decay.
-early_stopping_enabled: false  # Default: false.
-min_improvement_successes: 1  # Default: 1 additional validation success.
+validation_episodes: 20  # Fixed validation trials per check, split equally between target sides. Default: 20.
+validate_every_episodes: 50  # Training episodes between validation checks. Default: 50.
+patience_checks: 10  # Consecutive checks without sufficient improvement allowed after decay. Default: 10.
+early_stopping_enabled: false  # Stops training when validation patience is exhausted if enabled. Default: false.
+min_improvement_successes: 1  # Increase in validation successes required to count as an improvement. Default: 1.
 
 # Checkpoints and performance summaries
-checkpoint_every_episodes: 50  # Default: save every 50 episodes.
-benchmark_episodes: 100  # Default: 100 episodes per runtime benchmark.
-rolling_window: 100  # Default: summarize the most recent 100 episodes.
+checkpoint_every_episodes: 50  # Training episode interval for saving the latest resumable checkpoint. Default: 50.
+benchmark_episodes: 100  # Episode count that triggers the runtime benchmark report. Default: 100.
+rolling_window: 100  # Number of most recent episodes used for rolling performance metrics. Default: 100.
 
 # Training diagnostics
-warnings:  # Defaults for each diagnostic threshold are listed below.
-  window_episodes: 100  # Default: 100 episodes per warning window.
-  safe_target_gap_pp: 30  # Default: 30 percentage points.
-  side_gap_pp: 25  # Default: 25 percentage points.
-  consecutive_windows: 3  # Default: 3 consecutive qualifying windows.
-  min_assignments_per_side: 20  # Default: at least 20 assignments per side.
+warnings:  # Thresholds used to flag possible safety, targeting, or side-balance problems; details below.
+  window_episodes: 100  # Episodes included in each diagnostic warning window. Default: 100.
+  safe_target_gap_pp: 30  # Warn when safe-landing rate exceeds target-success rate by this many points. Default: 30.
+  side_gap_pp: 25  # Warn when left-versus-right target success rates differ by this many points. Default: 25.
+  consecutive_windows: 3  # Qualifying windows in a row required before issuing a warning. Default: 3.
+  min_assignments_per_side: 20  # Minimum assignments per target side before comparing side rates. Default: 20.

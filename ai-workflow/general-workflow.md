@@ -13,7 +13,7 @@ Keep project documentation in `documents/`, task guides in `ai-workflow/`, and t
 
 ## Configuration and handoff
 
-- Keep every setting in `configs/*.yaml` documented with an inline comment that states its checked-in baseline default. Group related settings under short section headings.
+- Keep every setting in `configs/*.yaml` documented with an inline comment that explains what it controls first, then states its checked-in baseline default. Group related settings under short section headings.
 - Preserve intentional local experiment overrides. Before staging, compare the worktree with the checked-in baseline and stage only the paths intended for the task.
 - Before handing off implementation work, update [agent-handoff.md](agent-handoff.md) with the current branch/worktree state, relevant configuration overrides, checks actually run, and the next evidence-based step. Distinguish measured results from implementation status and open questions.
 
