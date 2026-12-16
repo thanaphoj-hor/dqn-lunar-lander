@@ -20,7 +20,10 @@ Can a lander follow a randomly assigned target while landing safely? This solo D
 ## Contributor workflows
 
 - [Requirements, conflicts, and risks](ai-workflow/requirement-workflow.md)
-- [Development, verification, and commits](ai-workflow/general-workflow.md)
+- [Development and dependencies](ai-workflow/development-workflow.md)
+- [Testing and validation](ai-workflow/testing-workflow.md)
+- [Model evaluation and reporting](ai-workflow/evaluation-workflow.md)
+- [General rules and Conventional Commits](ai-workflow/general-workflow.md)
 
 ## Installation
 

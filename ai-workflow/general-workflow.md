@@ -1,4 +1,4 @@
-# dqn-lunar-lander · General development workflow
+# dqn-lunar-lander · General workflow
 
 ## Before editing
 
@@ -6,23 +6,14 @@
 2. Read [README.md](../README.md) and the relevant [requirements](../requirement.md). Follow the [requirements workflow](requirement-workflow.md) for unresolved design choices.
 3. Preserve unrelated changes. Keep future experiments separate from the approved baseline.
 
-## Develop and verify
+## Choose a task
 
-Use Python 3.12.x and uv. Run commands from the repository root.
+- [Requirements](requirement-workflow.md) for decisions, conflicts, and risks
+- [Development](development-workflow.md) for implementation and dependencies
+- [Testing and validation](testing-workflow.md) for software checks
+- [Evaluation](evaluation-workflow.md) for measuring a frozen policy and reporting results
 
-```sh
-uv sync --locked
-uv run --locked ruff check .
-uv run --locked python smoke_test.py
-```
-
-For dependency changes, use `uv add` or `uv add --dev`, then refresh the runtime export.
-
-```sh
-uv export --locked --no-dev --no-hashes --no-emit-project -o requirements.txt
-```
-
-Run relevant pytest tests once available. The smoke test covers only the base environment. Report which checks ran and any remaining gaps. Keep measured results separate from examples.
+Report which checks ran and any remaining gaps. Keep measured results separate from examples.
 
 ## Commit using Conventional Commits
 
