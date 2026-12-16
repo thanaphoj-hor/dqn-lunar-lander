@@ -1,0 +1,23 @@
+[project]
+name = "dqn-lunar-lander"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "gymnasium[box2d]>=1.1,<2",
+    "numpy>=1.26,<3",
+    "torch>=2.4,<3",
+    "matplotlib>=3.9,<4",
+    "moviepy>=2,<3",
+    "imageio-ffmpeg>=0.5,<1",
+    "pandas>=3.1.2",
+    "tensorboard>=2.22.0",
+    "pyyaml>=6,<7",
+    "pydantic>=2,<3",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.7",
+]

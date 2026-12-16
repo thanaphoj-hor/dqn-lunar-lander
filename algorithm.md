@@ -1,0 +1,73 @@
+# dqn-lunar-lander · Standard DQN study guide
+
+Study guide for [DRL-02](requirement.md). This describes the planned baseline. No training results are available yet.
+
+## 1. Markov decision process (MDP)
+
+At each step, the agent observes the lander, chooses one engine command, and receives a reward and a new observation. The goal is to maximize expected discounted return. Each episode independently assigns the left or right zone with equal probability.
+
+The nine inputs are `[x, y, vx, vy, angle, angular_velocity, left_contact, right_contact, target_x]`. The same physical state can require different actions depending on the target. Including `target_x` lets the agent distinguish these cases.
+
+The left zone spans [−0.45, −0.15] and the right zone spans [0.15, 0.45]. The respective centers are −0.3 and +0.3. Both endpoints count. Check crashes first. Horizontal exits and time-limit-only endings are other failures. Require Box2D sleep before evaluating tilt, velocity, contact, and zone criteria under LDG-01.
+
+## 2. Q-learning
+
+Q(s, a) estimates the discounted return from taking action a in state s and then following a greedy policy. A tabular learner updates one entry toward a target y using Q ← Q + α(y − Q). With continuous positions and velocities, a neural network can generalize across nearby observations.
+
+## 3. Bellman equation
+
+The optimal action value satisfies Q*(s, a) = E[r + γ maxₐ′ Q*(s′, a′)], with zero future value at terminal states. Standard DQN approximates this expectation using replay samples.
+
+```text
+y = r                                      if terminated
+y = r + γ max_a′ Q_target(s′, a′)          otherwise
+```
+
+For example, with r = 2, γ = 0.99 and a maximum next value of 10, the target is 11.9. For a terminal transition it is 2. The discount here is illustrative.
+
+Under REW-01, r includes Gymnasium’s original reward. Add 200 once for a successful landing or subtract 100 once for a non-crash landing outside the assigned zone even when unsafe. Keep the original distance shaping for this baseline. Log the original episode return and the one-time landing adjustment separately. Their sum is the reported episode return. Target-relative shaping remains a future experiment (REW-01-C).
+
+## 4. Network architecture
+
+The PyTorch baseline uses nine inputs, two fully connected hidden layers with 128 units and ReLU each, and four linear outputs (18,308 trainable parameters per network). The 256 × 256 alternative is reserved for future work. Output indices 0–3 correspond to no thrust, left orientation engine, main engine, and right orientation engine. Read input width from `env.observation_space.shape[0]` and output width from `env.action_space.n` after wrapping. Check them against the configuration. Before loading weights, compare the saved algorithm, layer sizes, and ordered feature names with the active model and environment. A tenth input of `target_y` cannot substitute for `delta_x`. Each output estimates a return, which can be negative. No softmax is needed.
+
+## 5. Experience replay
+
+Store (observation, action, reward, next observation, terminated, truncated) in a bounded buffer. Sample random minibatches to reuse past experience and reduce correlations between consecutive steps. Store the final observation before resetting the environment.
+
+## 6. Target network
+
+Initialize the target network from the online network. Keep its weights fixed between periodic copies from the online network. This slows changes to the learning target. In standard DQN, the target network both selects and evaluates the maximizing next action. Double DQN is reserved for future comparison.
+
+## 7. Epsilon-greedy exploration
+
+With probability ε, sample a random action. Otherwise choose the largest online Q-value. Reduce ε during training. For evaluation, use a greedy policy with ε = 0 and freeze learning.
+
+## 8. Loss function
+
+For each sample, select the online output for the action actually taken. Compute y without gradients. A proposed loss is the minibatch mean of Smooth L1 between the selected output and y. It penalizes small errors quadratically and large errors linearly. Update only the online network.
+
+## 9. Training loop
+
+1. Reset the wrapped environment and read the assigned target.
+2. Choose an action using the exploration policy and step the environment.
+3. Store the transition and add its full reward to the episode return.
+4. Once replay has enough samples, train on minibatches and periodically refresh the target network.
+5. Repeat until termination or truncation. A time-limit truncation ends the episode but still allows bootstrapping from the final observation unless the task also terminated.
+6. Log return, assigned side, and landing outcome. Start the next episode.
+
+For the presentation, show reward and target success together. A safe landing on the wrong side is a failure even if the episode return is high. Report successful landings out of 20 evaluation episodes and show five successes covering both sides.
+
+## 10. Hyperparameters
+
+Record the following before training. Values are pending.
+
+| Setting | What it controls |
+|---|---|
+| Learning rate and optimizer | Size and direction of parameter updates |
+| Discount γ | Weight of future rewards |
+| Replay capacity and warm-up | History retained and when learning starts |
+| Batch size and update frequency | Samples and updates per training step |
+| Target copy interval | How long target weights remain fixed |
+| Initial ε, final ε, and decay duration | Exploration schedule |
+| Training budget and random seeds | Run length and reproducibility |

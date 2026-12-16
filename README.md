@@ -1,0 +1,84 @@
+# dqn-lunar-lander
+
+## Project overview
+
+Can a lander follow a randomly assigned target while landing safely? This solo DRL course project will train a standard DQN agent to land in either the left or right zone.
+
+**Current status** — The base environment smoke test runs. The two-zone wrappers, training, evaluation, and presentation video pipeline are planned. No trained model or results are available yet.
+
+## Project structure
+
+| File | Purpose |
+|---|---|
+| [requirement.md](requirement.md) | Requirements, decisions, and future experiments |
+| [algorithm.md](algorithm.md) | DQN study guide and training logic |
+| [presentation.md](presentation.md) | Presentation outline and optional technical notes |
+| [smoke_test.py](smoke_test.py) | Base environment and dependency checks |
+| [pyproject.toml](pyproject.toml), [uv.lock](uv.lock) | Project dependencies and locked versions |
+| [requirements.txt](requirements.txt) | Runtime dependency export |
+
+## Contributor workflows
+
+- [Requirements, conflicts, and risks](ai-workflow/requirement-workflow.md)
+- [Development, verification, and commits](ai-workflow/general-workflow.md)
+
+## Installation
+
+With uv and Python 3.12.x, run these commands from the repository root.
+
+```bash
+uv sync --locked
+uv run --locked python smoke_test.py
+```
+
+The test checks the original eight observations, four actions, a PyTorch layer, and temporary MP4 and PNG exports. It deletes the sample files on exit. A passing run prints `OK: LunarLander-v3, 4 actions, PyTorch, MP4 and PNG`.
+
+## Environment modification
+
+The baseline uses one continuous flat surface with two marked zones and a non-target center. The planned wrappers assign a target, extend observations, check landings, and adjust rewards. During training, each reset selects either side independently with probability 0.5. The target stays fixed until the episode ends.
+
+| Target | Center | Inclusive x interval |
+|---|---:|---|
+| Left | −0.30 | [−0.45, −0.15] |
+| Right | +0.30 | [0.15, 0.45] |
+
+Use Box2D sleep to confirm rest after ruling out crashes and horizontal exits. A timeout alone is a failure. Success requires the lander to rest on both legs with its center inside the assigned zone. Absolute tilt must be at most 10°, and absolute horizontal, vertical, and angular velocities must each be at most 0.10 in observation units. Crashes fail. Keep Gymnasium’s original reward and add 200 once for success or subtract 100 once for a non-crash landing outside the assigned zone even when unsafe.
+
+## DQN architecture
+
+Append `target_x` at index 8 to form a nine-element float32 observation. Use two fully connected layers of 128 units each with ReLU, then four linear Q-values for no thrust, left orientation thrust, main thrust, and right orientation thrust. Each network has 18,308 trainable parameters. See [algorithm.md](algorithm.md) for replay and target updates.
+
+## Configuration guide
+
+The planned `configs/` directory will contain six YAML files.
+
+| File | Settings |
+|---|---|
+| environment.yaml | Zones, starting mode, and landing thresholds |
+| reward.yaml | Landing bonus and penalty |
+| dqn.yaml | Network and learning settings |
+| training.yaml | Training budget, exploration, and seeds |
+| evaluation.yaml | Evaluation seed and target schedule |
+| video.yaml | Output resolution and overlays |
+
+Use PyYAML for safe loading and Pydantic to validate types and parameter ranges before training or evaluation. Save effective settings under `experiments/<run_id>/configs/` before training. Keep checkpoints, logs, plots, and videos in sibling directories. Reuse the saved environment and reward settings for evaluation.
+
+## Training instructions
+
+The training entry point is pending. Once implemented, validate the wrappers and DQN with pytest, run a short integration test, then train the airborne baseline. Log episode returns and landing outcomes to CSV and TensorBoard. Save the checkpoint and configuration together.
+
+## Evaluation instructions
+
+The evaluation entry point is pending. Load the frozen checkpoint and use ε = 0. Use one recorded seed to shuffle ten left and ten right assignments and generate reset seeds. Generate `evaluation_schedule.csv` once and reuse the saved episode IDs, targets, and reset seeds across models. Save one CSV row per episode as specified in EVL-02.
+
+## Video recording instructions
+
+The two-zone recorder is pending. Capture five successful landings, two per side and one on either side. Use evaluation clips first. Fill only missing slots with separately labeled demo episodes using the same frozen model at ε = 0. Keep demos out of all evaluation results. Export 720p MP4 at the native frame rate, preserving aspect ratio. Mark both zones, highlight the target, and show episode ID, target side, cumulative reward, and final outcome.
+
+## Experiment results
+
+No training or evaluation runs have been completed. Report raw returns, a trailing 100-episode mean with ±1 SD, and the six rates in REP-02. Export plots as 300 DPI PNG and PDF. For evaluation, report successes out of 20, per-side rates, their absolute gap in percentage points, and a landing outcome heatmap. Include the reward and episode-length statistics in EVL-02.
+
+## Future work
+
+Start Phase 2 only if time remains after baseline training, the 20 scheduled evaluations, all required plots, and five qualifying videos are complete. Require at least 14/20 successes overall (70%) and at least 6/10 on each side (60%). These are internal planning thresholds. Only the scheduled trials count. Phase 2 tests ground takeoff from the center. In this mode, require five consecutive steps with both legs clear and an observation height gain of at least 0.10 before checking landings. Later comparisons include alternative observations, landing thresholds, impact detection, target-based reward shaping, Double DQN, a dueling architecture, and wider hidden layers. See [requirement.md](requirement.md) for the full list.
