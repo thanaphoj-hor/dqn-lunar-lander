@@ -44,6 +44,11 @@ class ProjectConfig(Settings):
     def check_interfaces(self):
         if self.dqn.input_dim != len(self.environment.features):
             raise ValueError("dqn.input_dim must match environment.features")
+        if (
+            self.reward.precision_enabled
+            and self.reward.center_tolerance > self.environment.zone_width / 2
+        ):
+            raise ValueError("center_tolerance must fit inside the target zone")
         if self.dqn.output_dim != self.environment.action_count:
             raise ValueError("dqn.output_dim must match environment.action_count")
         return self

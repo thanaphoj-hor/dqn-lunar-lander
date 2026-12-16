@@ -46,8 +46,15 @@ For an existing experiment, use its saved settings even if the source YAML files
 | `shaping` | original | Use original for midpoint distance or target_relative for B. |
 | `success_bonus` | 200.0 | Positive amount added once for a safe landing inside the assigned pad. |
 | `wrong_zone_adjustment` | -100.0 | Negative amount added once for a non-crash landing outside the assigned pad, including unsafe landings. |
+| `precision_enabled` | false | Enable the additional landing adjustment. The train flag `--precision` enables this for the new snapshot. |
+| `center_tolerance` | 0.05 | Allowed horizontal distance from the assigned center at first contact and at rest, inclusive. Cannot exceed half the zone width when enabled. |
+| `precision_bonus` | 50.0 | Extra reward for a safe centered landing with both legs touching on the first contact step. |
+| `precision_penalty` | -50.0 | Adjustment for an in-zone landing that misses any precision condition. |
 
-Crashes, exits, airborne timeouts and unsafe landings inside the pad receive zero custom adjustment. The base reward still applies. A base terminal reward of +100 therefore becomes +300 on success or 0 for a wrong-zone landing with the default adjustments.
+The first step with either leg in contact determines simultaneity. Bouncing cannot retry the check. Precision applies once at rest. The landing adjustment already includes it. Do not add the TensorBoard component again. Official target success still measures a safe landing anywhere inside the assigned zone.
+
+
+With precision disabled, crashes, exits, airborne timeouts and unsafe landings inside the pad receive zero custom adjustment. The base reward still applies. A base terminal reward of +100 therefore becomes +300 on success or 0 for a wrong-zone landing with the default adjustments.
 
 ## dqn.yaml
 

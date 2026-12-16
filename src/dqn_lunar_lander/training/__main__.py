@@ -4,7 +4,7 @@ from pathlib import Path
 import torch
 
 from dqn_lunar_lander.agent import DQNAgent, ReplayBuffer
-from dqn_lunar_lander.config import ConfigManager
+from dqn_lunar_lander.config import ConfigManager, ProjectConfig
 from dqn_lunar_lander.config.logging import configure_progress
 from dqn_lunar_lander.env import EnvironmentFactory, RunMode
 from dqn_lunar_lander.viewer.recording import BestRecorder
@@ -34,8 +34,13 @@ def run_training(
     max_episodes: int | None,
     device: str,
     record_best: bool = True,
+    precision: bool = False,
 ) -> None:
     config = ConfigManager.load(config_directory)
+    if precision:
+        data = config.model_dump()
+        data["reward"]["precision_enabled"] = True
+        config = ProjectConfig.model_validate(data)
     _preflight(config)
     if resume is None:
         run_directory = RunDirectory.create(
@@ -133,6 +138,11 @@ def main() -> None:
         action="store_true",
         help="Skip automatic left/right checkpoint previews",
     )
+    parser.add_argument(
+        "--precision",
+        action="store_true",
+        help="Reward centered, simultaneous two-leg touchdowns",
+    )
     arguments = parser.parse_args()
     configure_progress()
     run_training(
@@ -143,6 +153,7 @@ def main() -> None:
         max_episodes=arguments.max_episodes,
         device=arguments.device,
         record_best=not arguments.no_record_best,
+        precision=arguments.precision,
     )
 
 

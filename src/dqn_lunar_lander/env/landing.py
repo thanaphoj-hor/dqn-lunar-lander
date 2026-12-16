@@ -14,6 +14,12 @@ from .contracts import (
 
 
 @dataclass(frozen=True, slots=True)
+class Touchdown:
+    x: float
+    simultaneous: bool
+
+
+@dataclass(frozen=True, slots=True)
 class LandingFacts:
     x: float
     vx: float
@@ -26,6 +32,7 @@ class LandingFacts:
     crash: bool
     terminated: bool
     truncated: bool
+    touchdown: Touchdown | None = None
 
 
 def landing_outcome(
@@ -85,6 +92,7 @@ class LandingEvaluator:
         else:
             adjustment = 0.0
             reason = "unsafe landing inside assigned zone"
+        precision = self._precision(facts, context, target_success, wrong_zone)
         return LandingDecision(
             status=EpisodeStatus.SUCCESS if target_success else EpisodeStatus.FAILURE,
             reason=reason,
@@ -92,8 +100,23 @@ class LandingEvaluator:
             target_success=target_success,
             safe_landing=safe,
             wrong_zone_landing=wrong_zone,
-            reward_adjustment=adjustment,
+            reward_adjustment=adjustment + precision,
+            precision_adjustment=precision,
         )
+
+    def _precision(self, facts, context, success: bool, wrong_zone: bool) -> float:
+        # Outside the pad the existing wrong-zone penalty already applies.
+        if not self._reward.precision_enabled or wrong_zone:
+            return 0.0
+        touch = facts.touchdown
+        if not success or touch is None or not touch.simultaneous:
+            return self._reward.precision_penalty
+        radius = self._reward.center_tolerance
+        low = np.float32(context.target_x - radius)
+        high = np.float32(context.target_x + radius)
+        if low <= np.float32(touch.x) <= high and low <= np.float32(facts.x) <= high:
+            return self._reward.precision_bonus
+        return self._reward.precision_penalty
 
     def _is_safe(self, facts: LandingFacts) -> bool:
         angle_limit = np.float32(np.deg2rad(self._config.max_tilt_degrees))

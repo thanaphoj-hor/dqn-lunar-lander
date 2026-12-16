@@ -103,27 +103,35 @@ class ValidationWrapper(gym.Wrapper):
                 "crash decision cannot be safe or successful"
             )
         if decision.target_success and (
-            not decision.safe_landing
-            or decision.wrong_zone_landing
-            or adjustment != self._reward.success_bonus
+            not decision.safe_landing or decision.wrong_zone_landing
         ):
             raise EnvironmentValidationError("target success has inconsistent flags")
-        if (
-            decision.wrong_zone_landing
-            and not decision.crash
-            and adjustment != self._reward.wrong_zone_adjustment
-        ):
-            raise EnvironmentValidationError(
-                "wrong-zone landing must receive configured adjustment"
-            )
-        if (
-            decision.status is EpisodeStatus.IN_PROGRESS
-            or decision.crash
-            or (not decision.target_success and not decision.wrong_zone_landing)
-        ) and adjustment != 0:
-            raise EnvironmentValidationError(
-                "this landing decision cannot receive a reward adjustment"
-            )
+        precision = decision.precision_adjustment
+        expected = self._expected_adjustment(decision)
+        if adjustment != expected + precision:
+            raise EnvironmentValidationError("incorrect landing reward adjustment")
+
+    def _expected_adjustment(self, decision: LandingDecision) -> float:
+        precision = decision.precision_adjustment
+        if decision.status is EpisodeStatus.IN_PROGRESS or decision.crash:
+            expected = 0.0
+        elif decision.wrong_zone_landing:
+            expected = self._reward.wrong_zone_adjustment
+        else:
+            expected = self._reward.success_bonus if decision.target_success else 0.0
+        if precision:
+            if (
+                not self._reward.precision_enabled
+                or decision.wrong_zone_landing
+                or decision.crash
+                or decision.status is EpisodeStatus.IN_PROGRESS
+            ):
+                raise EnvironmentValidationError("unexpected precision adjustment")
+            if precision != self._reward.precision_penalty and not (
+                decision.target_success and precision == self._reward.precision_bonus
+            ):
+                raise EnvironmentValidationError("invalid precision adjustment")
+        return expected
 
     @staticmethod
     def _validate_reward(reward: float, info: dict) -> None:

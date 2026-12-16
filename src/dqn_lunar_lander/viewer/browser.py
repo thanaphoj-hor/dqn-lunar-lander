@@ -1,5 +1,6 @@
 """Loopback-only display for sessions without a desktop video driver."""
 
+import errno
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from queue import Empty, Queue
@@ -78,10 +79,20 @@ def jpeg(canvas):
     return buffer.getvalue()
 
 
+def _open_server(port):
+    try:
+        return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    except OSError as error:
+        if error.errno != errno.EADDRINUSE:
+            raise
+        print(f"Port {port} is already in use. Selecting a free local port.", flush=True)
+        return ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+
+
 def serve(viewer, port, limit):
     canvas = pygame.Surface(SIZE)
     clock = pygame.time.Clock()
-    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+    with _open_server(port) as server:
         server.actions = Queue()
         server.frame = jpeg(canvas)
         server.last_request = 0

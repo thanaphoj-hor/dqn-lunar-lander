@@ -82,6 +82,7 @@ class LandingDecision:
     wrong_zone_landing: bool = False
     crash: bool = False
     reward_adjustment: float = 0.0
+    precision_adjustment: float = 0.0
 
     def __post_init__(self):
         if not self.reason:

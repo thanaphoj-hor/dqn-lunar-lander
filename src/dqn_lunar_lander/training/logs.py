@@ -87,6 +87,7 @@ class TrainingLogs:
                 "Total_Return": record.total_return,
                 "Shaping_Return": record.shaping_return,
                 "Base_Return": record.base_return,
+                "Precision_Adjustment": record.decision.precision_adjustment,
                 "Landing_Adjustment": record.decision.reward_adjustment,
                 "Target_Success": float(record.decision.target_success),
                 "Epsilon": epsilon,

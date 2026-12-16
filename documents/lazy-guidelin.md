@@ -49,6 +49,14 @@ uv run poe tensorboard
 
 ใช้ชื่อ run ใหม่ทุกครั้ง หรือใช้ `uv run poe train` เพื่อสร้างชื่ออัตโนมัติ Viewer จะรอ checkpoint แรก โดยค่าเริ่มต้นเซฟทุก 50 episodes และเมื่อจบการเทรน กด Ctrl+C ใน Terminal ของ Viewer หรือ TensorBoard เพื่อปิดเฉพาะบริการนั้น
 
+### ทดลองลงตรงกลางด้วยสองขาพร้อมกัน
+
+```sh
+uv run poe train --config-dir experiments/b-target-relative-42/configs --precision
+```
+
+เริ่มเทรนใหม่ด้วย config ของ B และเปิดโหมดความแม่นยำ หากไม่มี run B ให้ใช้ `uv run poe train --precision` กับ YAML ปัจจุบัน วัดระยะจากกึ่งกลางโซนที่ได้รับ ±0.05 ทั้งตอนแตะครั้งแรกและหยุดนิ่ง ขาทั้งสองต้องสัมผัสพื้นใน step แรกที่แตะ ถ้าลงปลอดภัยและครบเงื่อนไขได้เพิ่ม 50 ถ้าลงในโซนแต่ไม่ครบจะหัก 50 ลงผิดโซนยังหัก 100 ตามเดิม ดู `Training/Precision_Adjustment` ใน TensorBoard และใช้ config ของ run ใหม่เมื่อประเมิน
+
 ### เลือกรูปแบบการทดลอง
 
 แก้เฉพาะสองค่าใน [reward.yaml](../configs/reward.yaml) และ [environment.yaml](../configs/environment.yaml) แล้วตรวจด้วย `uv run poe config` ก่อนเริ่ม run ใหม่ ระบบปรับจำนวน inputs ให้เอง ดู [คู่มือ config](project/config-guide.md)
@@ -83,6 +91,8 @@ uv run poe tensorboard
 | `uv run poe watch --checkpoint best --speed 2` | ดูโมเดลที่ดีที่สุดจาก validation |
 | `uv run main.py tensorboard --port 6007` | เปิดทุก run ที่มี event files ที่ [6007](http://localhost:6007) |
 | `uv run tensorboard --logdir experiments/b-target-relative-42/logs/tensorboard --port 6008` | เปิดเฉพาะ B ที่ [6008](http://localhost:6008) |
+
+ถ้าพอร์ตถูกใช้อยู่ Viewer จะเลือกพอร์ตว่างให้อัตโนมัติ เปิด URL ที่แสดงหลังคำว่า Open ใน Terminal ของรอบนั้น ปิดเซิร์ฟเวอร์ด้วย Ctrl+C การปิดแท็บอย่างเดียวจะยังคงใช้พอร์ตอยู่
 
 ปุ่ม Space หยุดหรือเล่นต่อ, N ข้ามเที่ยว, 1/2/4 ปรับความเร็ว, B เลือก Best, L เลือก Latest, Esc ปิด Viewer เมื่อใช้เว็บให้เปิดหน้า Viewer ค้างไว้เพื่อเล่นภาพ
 

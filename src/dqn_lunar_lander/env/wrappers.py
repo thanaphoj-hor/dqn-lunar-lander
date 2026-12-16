@@ -3,17 +3,19 @@ from math import hypot
 import gymnasium as gym
 
 from .contracts import EpisodeStatus, LandingDecision
-from .landing import LandingEvaluator, LandingFacts
+from .landing import LandingEvaluator, LandingFacts, Touchdown
 
 
 class LandingWrapper(gym.Wrapper):
     def __init__(self, env: gym.Env, evaluator: LandingEvaluator):
         super().__init__(env)
         self._evaluator = evaluator
+        self._touchdown: Touchdown | None = None
         self.current_decision: LandingDecision | None = None
 
     def reset(self, *, seed: int | None = None, options: dict | None = None):
         observation, info = self.env.reset(seed=seed, options=options)
+        self._touchdown = None
         self.current_decision = LandingDecision(
             status=EpisodeStatus.IN_PROGRESS,
             reason="episode active",
@@ -26,14 +28,19 @@ class LandingWrapper(gym.Wrapper):
         observation, reward, terminated, truncated, info = self.env.step(action)
         base_env = self.unwrapped
         context = self.get_wrapper_attr("current_context")
+        left = bool(base_env.legs[0].ground_contact)
+        right = bool(base_env.legs[1].ground_contact)
+        if self._touchdown is None and (left or right):
+            self._touchdown = Touchdown(float(observation[0]), left and right)
         facts = LandingFacts(
             x=float(observation[0]),
             vx=float(observation[2]),
             vy=float(observation[3]),
             angle=float(observation[4]),
             angular_velocity=float(observation[5]),
-            left_contact=bool(base_env.legs[0].ground_contact),
-            right_contact=bool(base_env.legs[1].ground_contact),
+            left_contact=left,
+            touchdown=self._touchdown,
+            right_contact=right,
             awake=bool(base_env.lander.awake),
             crash=bool(base_env.game_over),
             terminated=terminated,
@@ -86,6 +93,7 @@ class LandingRewardWrapper(gym.Wrapper):
         info["shaping_correction"] = correction
         info["base_reward"] = base_reward
         info["landing_adjustment"] = adjustment
+        info["precision_adjustment"] = decision.precision_adjustment
         info["total_reward"] = total_reward
         if decision.status is not EpisodeStatus.IN_PROGRESS:
             self._adjusted = True
