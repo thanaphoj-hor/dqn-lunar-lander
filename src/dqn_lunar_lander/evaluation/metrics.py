@@ -38,13 +38,13 @@ def calculate_evaluation_metrics(rows: list[dict]) -> dict:
         if side not in matrix or outcome not in _OUTCOMES:
             raise ValueError("evaluation row has an unknown side or outcome")
         matrix[side][outcome] += 1
-        is_success = _boolean(row["target_success"])
+        is_success = parse_flag(row["target_success"])
         side_counts[side] += 1
         side_successes[side] += int(is_success)
         successes += int(is_success)
-        safe += int(_boolean(row["safe_landing"]))
-        wrong_zone += int(_boolean(row["wrong_zone_landing"]))
-        crashes += int(_boolean(row["crash"]))
+        safe += int(parse_flag(row["safe_landing"]))
+        wrong_zone += int(parse_flag(row["wrong_zone_landing"]))
+        crashes += int(parse_flag(row["crash"]))
         returns.append(float(row["total_return"]))
         steps.append(int(row["steps"]))
 
@@ -152,10 +152,10 @@ def _evaluation_row_values(
         discrepancies.append(f"unknown outcome: {outcome!r}")
         return None
 
-    success = _boolean(row["target_success"])
-    safe = _boolean(row["safe_landing"])
-    wrong = _boolean(row["wrong_zone_landing"])
-    crash = _boolean(row["crash"])
+    success = parse_flag(row["target_success"])
+    safe = parse_flag(row["safe_landing"])
+    wrong = parse_flag(row["wrong_zone_landing"])
+    crash = parse_flag(row["crash"])
     base_return = float(row["base_return"])
     adjustment = float(row["reward_adjustment"])
     total_return = float(row["total_return"])
@@ -279,8 +279,8 @@ def verify_training_rolling_metrics(
 def _rolling_window_metrics(window: list[dict], window_size: int) -> dict:
     left = [row for row in window if row["target_side"] == "left"]
     right = [row for row in window if row["target_side"] == "right"]
-    success_count = sum(_boolean(row["target_success"]) for row in window)
-    safe_count = sum(_boolean(row["safe_landing"]) for row in window)
+    success_count = sum(parse_flag(row["target_success"]) for row in window)
+    safe_count = sum(parse_flag(row["safe_landing"]) for row in window)
     return {
         "start_episode": int(window[0]["episode"]),
         "end_episode": int(window[-1]["episode"]),
@@ -291,11 +291,11 @@ def _rolling_window_metrics(window: list[dict], window_size: int) -> dict:
         "safe_landing_rate_pct": 100 * safe_count / window_size,
         "wrong_zone_rate_pct": (
             100
-            * sum(_boolean(row["wrong_zone_landing"]) for row in window)
+            * sum(parse_flag(row["wrong_zone_landing"]) for row in window)
             / window_size
         ),
         "crash_rate_pct": (
-            100 * sum(_boolean(row["crash"]) for row in window) / window_size
+            100 * sum(parse_flag(row["crash"]) for row in window) / window_size
         ),
     }
 
@@ -303,7 +303,7 @@ def _rolling_window_metrics(window: list[dict], window_size: int) -> dict:
 def _success_rate(rows: list[dict]) -> float | None:
     if not rows:
         return None
-    return 100 * sum(_boolean(row["target_success"]) for row in rows) / len(rows)
+    return 100 * sum(parse_flag(row["target_success"]) for row in rows) / len(rows)
 
 
 def _rolling_row_discrepancies(
@@ -338,7 +338,7 @@ def _rolling_field_discrepancies(expected: dict, actual: dict) -> list[str]:
     return discrepancies
 
 
-def _boolean(value) -> bool:
+def parse_flag(value) -> bool:
     if isinstance(value, bool):
         return value
     if value in ("True", "true", "1", 1):

@@ -52,6 +52,13 @@ class EpisodeCase:
         ):
             raise ValueError("reset_seed must be a non-negative integer")
 
+    def as_dict(self) -> dict:
+        return {
+            "episode_id": self.episode_id,
+            "target_side": self.target_side.value,
+            "reset_seed": self.reset_seed,
+        }
+
 
 @dataclass(frozen=True, slots=True)
 class EpisodeContext:
@@ -117,6 +124,26 @@ class EpisodeRecord:
             raise ValueError("episode returns must be finite")
         expected_total = self.base_return + self.decision.reward_adjustment
         if not math.isclose(self.total_return, expected_total, rel_tol=0, abs_tol=1e-6):
-            raise ValueError("total_return must equal base_return plus landing adjustment")
+            raise ValueError(
+                "total_return must equal base_return plus landing adjustment"
+            )
         if not math.isfinite(self.final_x):
             raise ValueError("final_x must be finite")
+
+    def as_row(self) -> dict:
+        """Fields shared by training and evaluation CSVs."""
+        return {
+            "episode_id": self.context.episode_id,
+            "reset_seed": self.context.reset_seed,
+            "target_side": self.context.target_side.value,
+            "outcome": self.decision.outcome.value,
+            "target_success": self.decision.target_success,
+            "safe_landing": self.decision.safe_landing,
+            "wrong_zone_landing": self.decision.wrong_zone_landing,
+            "crash": self.decision.crash,
+            "base_return": self.base_return,
+            "reward_adjustment": self.decision.reward_adjustment,
+            "total_return": self.total_return,
+            "steps": self.steps,
+            "final_x": self.final_x,
+        }

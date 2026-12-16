@@ -1,12 +1,9 @@
-import csv
-import json
 import time
 from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from torch.utils.tensorboard import SummaryWriter
 
 from dqn_lunar_lander.agent import DQNAgent, ReplayBuffer
 from dqn_lunar_lander.config import ConfigManager, ProjectConfig
@@ -17,31 +14,10 @@ from dqn_lunar_lander.env import (
 )
 
 from .checkpoint import load_checkpoint, save_checkpoint
+from .logs import TrainingLogs
 from .monitor import TrainingMonitor
 from .run_directory import RunDirectory
-from .schedules import (
-    build_episode_schedule,
-    read_episode_schedule,
-    write_episode_schedule,
-)
-
-_CSV_FIELDS = (
-    "episode",
-    "episode_id",
-    "reset_seed",
-    "target_side",
-    "outcome",
-    "target_success",
-    "safe_landing",
-    "wrong_zone_landing",
-    "crash",
-    "base_return",
-    "reward_adjustment",
-    "total_return",
-    "steps",
-    "final_x",
-    "epsilon",
-)
+from .schedules import prepare_schedules, write_validation_schedule
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,15 +67,39 @@ class Trainer:
         self._benchmark_reported = False
         self._episode_updates = []
         self._recent_updates = deque(maxlen=20)
-        self._writer = (
-            SummaryWriter(log_dir=str(run_directory.path / "logs" / "tensorboard"))
-            if tensorboard
-            else None
+        self.evaluation_cases, self.validation_cases = prepare_schedules(
+            run_directory, config
         )
-        self.evaluation_cases = self._evaluation_schedule()
-        self.validation_cases = self._make_validation_schedule()
-        self._write_evaluation_schedule()
-        self._write_validation_schedule()
+        self.logs = TrainingLogs(run_directory.path / "logs", tensorboard=tensorboard)
+
+    def _run_episode(self) -> bool:
+        """Complete one episode and return whether validation requested a stop."""
+        record, epsilon = self._train_episode()
+        self.completed_episodes += 1
+        step = self.completed_episodes
+        self.logs.episode(
+            step,
+            record,
+            epsilon,
+            self._episode_updates,
+            self.agent.optimizer.param_groups[0]["lr"],
+        )
+        metrics, warnings = self.monitor.add(record, episode=step)
+        self.logs.diagnostics(step, record.context.reset_seed, metrics, warnings)
+        self._record_benchmark()
+
+        training = self.config.training
+        stop = False
+        if step % training.validate_every_episodes == 0:
+            validation = self._validate()
+            self.logs.validation(validation)
+            self._select_checkpoint(validation)
+            stop = self._should_stop_early()
+        if step % training.checkpoint_every_episodes == 0:
+            self._save_numbered()
+            if not stop:
+                self._save_latest()
+        return stop
 
     def run(self) -> TrainingResult:
         self._start_time = time.monotonic()
@@ -110,39 +110,8 @@ class Trainer:
                 if self.elapsed_seconds >= budget_seconds:
                     stop_reason = "time_budget"
                     break
-                record, epsilon = self._train_episode()
-                self.completed_episodes += 1
-                self._write_episode(record, epsilon)
-                self._write_monitor(record)
-                self._record_benchmark()
-
-                if (
-                    self.completed_episodes
-                    % self.config.training.validate_every_episodes
-                    == 0
-                ):
-                    validation = self._validate()
-                    self._write_validation(validation)
-                    self._select_checkpoint(validation)
-                    if self._should_stop_early():
-                        stop_reason = "early_stopping"
-                        if (
-                            self.completed_episodes
-                            % self.config.training.checkpoint_every_episodes
-                            == 0
-                        ):
-                            self._save_numbered()
-                        break
-
-                if (
-                    self.completed_episodes
-                    % self.config.training.checkpoint_every_episodes
-                    == 0
-                ):
-                    self._save_numbered()
-                    self._save_latest()
-                if self.elapsed_seconds >= budget_seconds:
-                    stop_reason = "time_budget"
+                if self._run_episode():
+                    stop_reason = "early_stopping"
                     break
 
             if self.completed_episodes >= self.max_episodes:
@@ -167,9 +136,7 @@ class Trainer:
                 ),
             )
         finally:
-            if self._writer is not None:
-                self._writer.flush()
-                self._writer.close()
+            self.logs.close()
             self.training_environment.close()
             self.validation_environment.close()
 
@@ -208,7 +175,7 @@ class Trainer:
             )
             for item in state["validation_cases"]
         )
-        self._write_validation_schedule()
+        write_validation_schedule(self.run_directory, self.validation_cases)
 
     @property
     def elapsed_seconds(self) -> float:
@@ -300,15 +267,12 @@ class Trainer:
     def _select_checkpoint(self, validation: dict) -> None:
         successes = validation["successes"]
         mean_return = validation["mean_return"]
-        better = (
-            successes > self.best_successes
-            or (
-                successes == self.best_successes
-                and mean_return > self.best_mean_return
-            )
+        better = successes > self.best_successes or (
+            successes == self.best_successes and mean_return > self.best_mean_return
         )
         success_improved = (
-            successes >= self.best_successes + self.config.training.min_improvement_successes
+            successes
+            >= self.best_successes + self.config.training.min_improvement_successes
         )
         if better:
             self.best_successes = successes
@@ -326,9 +290,7 @@ class Trainer:
             self.config.dqn.warmup_steps + self.config.training.epsilon_decay_steps
         ):
             self.checks_without_success_improvement = (
-                0
-                if success_improved
-                else self.checks_without_success_improvement + 1
+                0 if success_improved else self.checks_without_success_improvement + 1
             )
 
     def _should_stop_early(self) -> bool:
@@ -377,47 +339,11 @@ class Trainer:
             ),
             "benchmark_reported": self._benchmark_reported,
             "monitor": self.monitor.state_dict(),
-            "validation_cases": [
-                {
-                    "episode_id": case.episode_id,
-                    "target_side": case.target_side.value,
-                    "reset_seed": case.reset_seed,
-                }
-                for case in self.validation_cases
-            ],
+            "validation_cases": [case.as_dict() for case in self.validation_cases],
             "stop_reason": stop_reason,
         }
 
-    def _write_monitor(self, record: EpisodeRecord) -> None:
-        metrics, warnings = self.monitor.add(
-            record,
-            episode=self.completed_episodes,
-        )
-        if metrics is not None:
-            path = self.run_directory.path / "logs" / "rolling_metrics.csv"
-            with path.open("a", encoding="utf-8", newline="") as stream:
-                writer = csv.DictWriter(stream, fieldnames=tuple(metrics))
-                if stream.tell() == 0:
-                    writer.writeheader()
-                writer.writerow(metrics)
-            if self._writer is not None:
-                for name, value in metrics.items():
-                    if isinstance(value, (int, float)):
-                        self._writer.add_scalar(
-                            f"Diagnostics/{name}",
-                            value,
-                            self.completed_episodes,
-                        )
-        if warnings:
-            path = self.run_directory.path / "logs" / "warnings.jsonl"
-            with path.open("a", encoding="utf-8") as stream:
-                for warning in warnings:
-                    warning["reset_seed"] = record.context.reset_seed
-                    warning["checkpoint_reference"] = "checkpoints/latest.pt"
-                    stream.write(json.dumps(warning, sort_keys=True) + "\n")
-
     def _write_update_error(self, error: FloatingPointError, context) -> None:
-        path = self.run_directory.path / "logs" / "errors.jsonl"
         report = {
             "run_id": self.run_directory.run_id,
             "episode": self.completed_episodes + 1,
@@ -428,8 +354,7 @@ class Trainer:
             "recent_losses": [item.loss for item in self._recent_updates],
             "checkpoint_reference": "checkpoints/latest.pt",
         }
-        with path.open("a", encoding="utf-8") as stream:
-            stream.write(json.dumps(report, sort_keys=True) + "\n")
+        self.logs.append_event("errors.jsonl", report)
 
     def _record_benchmark(self) -> None:
         benchmark_episodes = self.config.training.benchmark_episodes
@@ -453,162 +378,3 @@ class Trainer:
 
     def _load_environment_state(self, state: dict) -> None:
         self.training_environment.get_wrapper_attr("load_state_dict")(state)
-
-    def _evaluation_schedule(self) -> tuple[EpisodeCase, ...]:
-        path = self.run_directory.path / "logs" / "evaluation_schedule.csv"
-        expected_count = self.config.evaluation.episodes
-        if path.exists():
-            cases = read_episode_schedule(path)
-            if (
-                len(cases) != expected_count
-                or sum(case.target_side is TargetSide.LEFT for case in cases)
-                != self.config.evaluation.left_episodes
-                or sum(case.target_side is TargetSide.RIGHT for case in cases)
-                != self.config.evaluation.right_episodes
-            ):
-                raise ValueError("saved evaluation schedule does not match config")
-            return cases
-        return build_episode_schedule(
-            episode_count=expected_count,
-            left_count=self.config.evaluation.left_episodes,
-            seed=self.config.training.seed_map()["evaluation"],
-            prefix="evaluation",
-        )
-
-    def _make_validation_schedule(self) -> tuple[EpisodeCase, ...]:
-        return build_episode_schedule(
-            episode_count=self.config.training.validation_episodes,
-            left_count=self.config.training.validation_episodes // 2,
-            seed=self.config.training.seed_map()["validation"],
-            prefix="validation",
-            excluded_seeds={case.reset_seed for case in self.evaluation_cases},
-        )
-
-    def _write_evaluation_schedule(self) -> None:
-        path = self.run_directory.path / "logs" / "evaluation_schedule.csv"
-        write_episode_schedule(path, self.evaluation_cases)
-        self.run_directory.update_manifest(
-            evaluation_schedule="logs/evaluation_schedule.csv"
-        )
-
-    def _write_validation_schedule(self) -> None:
-        path = self.run_directory.path / "logs" / "validation_schedule.json"
-        path.write_text(
-            json.dumps(
-                [
-                    {
-                        "episode_id": case.episode_id,
-                        "target_side": case.target_side.value,
-                        "reset_seed": case.reset_seed,
-                    }
-                    for case in self.validation_cases
-                ],
-                indent=2,
-            )
-            + "\n",
-            encoding="utf-8",
-        )
-        self.run_directory.update_manifest(
-            validation_schedule="logs/validation_schedule.json"
-        )
-
-    def _write_episode(self, record: EpisodeRecord, epsilon: float) -> None:
-        path = self.run_directory.path / "logs" / "episodes.csv"
-        row = {
-            "episode": self.completed_episodes,
-            "episode_id": record.context.episode_id,
-            "reset_seed": record.context.reset_seed,
-            "target_side": record.context.target_side.value,
-            "outcome": record.decision.outcome.value,
-            "target_success": record.decision.target_success,
-            "safe_landing": record.decision.safe_landing,
-            "wrong_zone_landing": record.decision.wrong_zone_landing,
-            "crash": record.decision.crash,
-            "base_return": record.base_return,
-            "reward_adjustment": record.decision.reward_adjustment,
-            "total_return": record.total_return,
-            "steps": record.steps,
-            "final_x": record.final_x,
-            "epsilon": epsilon,
-        }
-        with path.open("a", encoding="utf-8", newline="") as stream:
-            writer = csv.DictWriter(stream, fieldnames=_CSV_FIELDS)
-            if stream.tell() == 0:
-                writer.writeheader()
-            writer.writerow(row)
-        if self._writer is not None:
-            step = self.completed_episodes
-            self._writer.add_scalar("Training/Total_Return", record.total_return, step)
-            self._writer.add_scalar("Training/Base_Return", record.base_return, step)
-            self._writer.add_scalar(
-                "Training/Landing_Adjustment",
-                record.decision.reward_adjustment,
-                step,
-            )
-            self._writer.add_scalar(
-                "Training/Target_Success",
-                float(record.decision.target_success),
-                step,
-            )
-            self._writer.add_scalar(
-                "Training/Epsilon",
-                epsilon,
-                step,
-            )
-            self._writer.add_scalar(
-                "Training/Update_Available",
-                float(bool(self._episode_updates)),
-                step,
-            )
-            if self._episode_updates:
-                metrics = {
-                    "Loss": np.mean([item.loss for item in self._episode_updates]),
-                    "Learning_Rate": self.agent.optimizer.param_groups[0]["lr"],
-                    "Gradient_Norm": np.mean(
-                        [item.gradient_norm for item in self._episode_updates]
-                    ),
-                    "Mean_Q_Value": np.mean(
-                        [item.mean_q_value for item in self._episode_updates]
-                    ),
-                    "Max_Q_Value": np.mean(
-                        [item.max_q_value for item in self._episode_updates]
-                    ),
-                    "Mean_Absolute_TD_Error": np.mean(
-                        [
-                            item.mean_absolute_td_error
-                            for item in self._episode_updates
-                        ]
-                    ),
-                }
-                for name, value in metrics.items():
-                    self._writer.add_scalar(f"Training/{name}", value, step)
-                percentiles = np.mean(
-                    [item.q_value_percentiles for item in self._episode_updates],
-                    axis=0,
-                )
-                for name, value in zip(("P10", "P50", "P90"), percentiles):
-                    self._writer.add_scalar(
-                        f"Training/Q_Value_{name}",
-                        value,
-                        step,
-                    )
-
-    def _write_validation(self, result: dict) -> None:
-        path = self.run_directory.path / "logs" / "validation.csv"
-        with path.open("a", encoding="utf-8", newline="") as stream:
-            writer = csv.DictWriter(stream, fieldnames=tuple(result))
-            if stream.tell() == 0:
-                writer.writeheader()
-            writer.writerow(result)
-        if self._writer is not None:
-            step = result["training_episode"]
-            self._writer.add_scalar(
-                "Validation/Target_Successes",
-                result["successes"],
-                step,
-            )
-            self._writer.add_scalar(
-                "Validation/Mean_Return",
-                result["mean_return"],
-                step,
-            )

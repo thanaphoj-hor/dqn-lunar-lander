@@ -5,6 +5,7 @@ from pathlib import Path
 import gymnasium as gym
 import numpy as np
 import pytest
+from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
 from dqn_lunar_lander.agent import DQNAgent, ReplayBuffer
 from dqn_lunar_lander.config import ConfigManager
@@ -151,6 +152,7 @@ def build_trainer(
     run_id: str,
     max_episodes=None,
     run_directory=None,
+    tensorboard=False,
 ):
     if run_directory is None:
         run_directory = RunDirectory.create(config, root=root, run_id=run_id)
@@ -173,7 +175,7 @@ def build_trainer(
         replay,
         run_directory,
         max_episodes=max_episodes,
-        tensorboard=False,
+        tensorboard=tensorboard,
     )
     return trainer, train_env, validation_env
 
@@ -383,3 +385,24 @@ def test_early_stopping_can_be_disabled(config, tmp_path):
         enabled_config.training.patience_checks
     )
     assert enabled_trainer._should_stop_early()
+
+def test_training_log_contract(config, tmp_path):
+    trainer, _, _ = build_trainer(config, tmp_path, "logs-001", tensorboard=True)
+    trainer.run()
+    logs = trainer.run_directory.path / "logs"
+    with (logs / "episodes.csv").open() as stream:
+        assert next(csv.reader(stream)) == [
+            "episode", "episode_id", "reset_seed", "target_side", "outcome",
+            "target_success", "safe_landing", "wrong_zone_landing", "crash",
+            "base_return", "reward_adjustment", "total_return", "steps", "final_x", "epsilon",
+        ]
+    events = EventAccumulator(str(logs / "tensorboard")).Reload()
+    for name in (
+        "Training/Total_Return", "Training/Base_Return", "Training/Landing_Adjustment",
+        "Training/Target_Success", "Training/Epsilon", "Training/Update_Available",
+        "Training/Loss", "Training/Learning_Rate", "Training/Gradient_Norm",
+        "Training/Mean_Q_Value", "Training/Max_Q_Value", "Training/Mean_Absolute_TD_Error",
+        "Training/Q_Value_P10", "Training/Q_Value_P50", "Training/Q_Value_P90",
+        "Validation/Target_Successes", "Validation/Mean_Return",
+    ):
+        assert [event.step for event in events.Scalars(name)] == [1, 2]

@@ -4,6 +4,7 @@ import argparse
 import csv
 import json
 from collections import Counter
+from itertools import count, islice
 from pathlib import Path
 from statistics import fmean
 
@@ -12,16 +13,36 @@ import torch
 
 from .agent import DQNAgent
 from .config import ConfigManager
-from .env import EnvironmentFactory, EpisodeCase, TargetSide
-from .evaluation.metrics import _boolean
+from .env import EnvironmentFactory, EpisodeCase, EpisodeOutcome, TargetSide
+from .env.landing import landing_outcome
+from .evaluation.metrics import parse_flag
 from .evaluation.runner import EvaluationRunner
 from .training.run_directory import RunDirectory
 from .training.schedules import read_episode_schedule
 
 
+def _category(row, x, geometry):
+    if not np.isfinite(x):
+        raise ValueError("non-finite final_x")
+    side = row["target_side"]
+    safe = parse_flag(row["safe_landing"])
+    outcome = landing_outcome(x, safe, geometry)
+    success = outcome.value == f"safe_{side}"
+    if (
+        row["outcome"] != outcome.value
+        or parse_flag(row["target_success"]) != success
+        or (safe and parse_flag(row["crash"]))
+    ):
+        raise ValueError(f"inconsistent landing at x={x} for {side}")
+    if not safe:
+        return "unsafe"
+    if outcome is EpisodeOutcome.SAFE_OUTSIDE:
+        return "gap" if geometry.left_center < x < geometry.right_center else "outer"
+    return "correct" if success else "opposite"
+
+
 def summarize(rows, geometry):
     centers = {"left": geometry.left_center, "right": geometry.right_center}
-    half = geometry.zone_width / 2
     counts = {side: Counter() for side in centers}
     positions = {side: [] for side in centers}
     for row in rows:
@@ -29,33 +50,10 @@ def summarize(rows, geometry):
         count = counts[side]
         count["episodes"] += 1
         x = np.float32(row["final_x"])
-        if not np.isfinite(x):
-            raise ValueError("non-finite final_x")
-        safe = _boolean(row["safe_landing"])
-        pad = next(
-            (
-                name
-                for name, center in centers.items()
-                if np.float32(center - half) <= x <= np.float32(center + half)
-            ),
-            None,
-        )
-        expected = f"safe_{pad or 'outside'}" if safe else "other_failure"
-        if (
-            row["outcome"] != expected
-            or _boolean(row["target_success"]) != (safe and pad == side)
-            or (safe and _boolean(row["crash"]))
-        ):
-            raise ValueError(f"inconsistent landing at x={x} for {side}")
-        if not safe:
-            count["unsafe"] += 1
-            continue
-        positions[side].append(float(x))
-        if pad:
-            category = "correct" if pad == side else "opposite"
-        else:
-            category = "gap" if centers["left"] < x < centers["right"] else "outer"
+        category = _category(row, x, geometry)
         count[category] += 1
+        if category != "unsafe":
+            positions[side].append(float(x))
 
     result = {}
     for side, count in counts.items():
@@ -103,7 +101,7 @@ def trial(env, agent, geometry, side, seed):
             }
 
 
-def probe(run, config, pairs):
+def _probe_seeds(run, config, pairs):
     logs = run.path / "logs"
     excluded = {
         case.reset_seed
@@ -113,6 +111,11 @@ def probe(run, config, pairs):
         case["reset_seed"]
         for case in json.loads((logs / "validation_schedule.json").read_text())
     )
+    available = (seed for seed in count(80100) if seed not in excluded)
+    return islice(available, pairs)
+
+
+def probe(run, config, pairs):
     env = EnvironmentFactory(config).create("test")
     results = []
     try:
@@ -129,24 +132,23 @@ def probe(run, config, pairs):
             config, env, agent, run, run.path / "checkpoints/best.pt"
         )
         digest = runner.restore_agent()
-        seed = 80100
-        while len(results) < pairs:
-            if seed not in excluded:
-                left, right = [
-                    trial(env, agent, config.environment, side, seed)
-                    for side in TargetSide
-                ]
-                results.append(
-                    {
-                        "seed": seed,
-                        "left": left,
-                        "right": right,
-                        "delta_x": right["final_x"] - left["final_x"],
-                    }
-                )
-            seed += 1
+        for seed in _probe_seeds(run, config, pairs):
+            left = trial(env, agent, config.environment, TargetSide.LEFT, seed)
+            right = trial(env, agent, config.environment, TargetSide.RIGHT, seed)
+            results.append(
+                {
+                    "seed": seed,
+                    "left": left,
+                    "right": right,
+                    "delta_x": right["final_x"] - left["final_x"],
+                }
+            )
     finally:
         env.close()
+    return _probe_summary(results, digest)
+
+
+def _probe_summary(results, digest):
     trials = [p[s] for p in results for s in ("left", "right")]
     safe = [p["delta_x"] for p in results if p["left"]["safe"] and p["right"]["safe"]]
     steps = sum(t["steps"] for t in trials)
@@ -162,10 +164,7 @@ def probe(run, config, pairs):
     }
 
 
-def analyze(path: Path, pairs: int):
-    if pairs < 0:
-        raise ValueError("pairs must be non-negative")
-    config = ConfigManager.restore(path)
+def _csv_reports(path, geometry):
     report = {}
     for name, filename in (
         ("training", "logs/episodes.csv"),
@@ -173,7 +172,15 @@ def analyze(path: Path, pairs: int):
     ):
         if (path / filename).is_file():
             with (path / filename).open(newline="", encoding="utf-8") as stream:
-                report[name] = summarize(csv.DictReader(stream), config.environment)
+                report[name] = summarize(csv.DictReader(stream), geometry)
+    return report
+
+
+def analyze(path: Path, pairs: int):
+    if pairs < 0:
+        raise ValueError("pairs must be non-negative")
+    config = ConfigManager.restore(path)
+    report = _csv_reports(path, config.environment)
     if pairs and (path / "checkpoints/best.pt").is_file():
         report["probe"] = probe(RunDirectory.open_existing(path), config, pairs)
     elif pairs:

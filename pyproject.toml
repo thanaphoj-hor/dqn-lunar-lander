@@ -36,6 +36,12 @@ test = { cmd = "python scripts/run_logged.py test -m pytest tests", help = "Run 
 smoke = { cmd = "python scripts/run_logged.py smoke smoke_test.py", help = "Check LunarLander, PyTorch, PNG and MP4 output" }
 check = { sequence = ["lint", "config", "environment", "test", "smoke"], help = "Run lint, configuration, wrapped-environment, test and smoke checks in order" }
 
+[tool.ruff.lint]
+extend-select = ["C901"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
 [tool.coverage.run]
 patch = ["subprocess"]
 

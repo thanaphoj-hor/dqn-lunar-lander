@@ -14,7 +14,7 @@ See the [configuration guide](doc/env/config-guide.md) for all six YAML files. R
 |---|---|
 | [src/dqn_lunar_lander/env/](src/dqn_lunar_lander/env/) | Episode contracts, LunarLander factory, and flat two-zone terrain |
 | [src/dqn_lunar_lander/agent/](src/dqn_lunar_lander/agent/) | DQN policy, networks, and replay buffer |
-| [src/dqn_lunar_lander/training/](src/dqn_lunar_lander/training/) | Run manifests, training, validation, monitoring, and recovery |
+| [src/dqn_lunar_lander/training/](src/dqn_lunar_lander/training/) | [Training loop](src/dqn_lunar_lander/training/trainer.py), [schedules](src/dqn_lunar_lander/training/schedules.py), [logs](src/dqn_lunar_lander/training/logs.py) and checkpoint recovery |
 | [src/dqn_lunar_lander/evaluation/](src/dqn_lunar_lander/evaluation/) | Frozen evaluation, video capture, and demo clip selection |
 | [src/dqn_lunar_lander/reporting/](src/dqn_lunar_lander/reporting/) | Independent metrics verification and report exports |
 | [implementation-plan.md](documents/implementation-plan.md) | Phases, tasks, acceptance criteria, tests, and proposed commits |
@@ -54,17 +54,18 @@ uv run poe check
 | Command | Purpose |
 |---|---|
 | `uv run poe --help` | List available tasks |
-| `uv run poe lint` | Check Python code with Ruff |
+| `uv run poe lint` | Run Ruff, including a maximum McCabe complexity of 8 per function |
 | `uv run poe config` | Validate all six configuration files |
 | `uv run poe environment` | Preflight the wrapped two-zone environment |
 | `uv run poe test` | Run pytest under tests/ |
 | `uv run poe smoke` | Check the original Gymnasium environment |
 | `uv run poe check` | Run lint, config, environment preflight, tests, and smoke in order, stopping at first failure |
 | `uv run poe train --max-episodes 100` | Train a bounded run (default config limit: 3,000 episodes / 90 minutes) |
-| `uv run python -m dqn_lunar_lander.training --resume experiments/<run-id>` | Resume the latest checkpoint in an existing run |
-| `uv run python -m dqn_lunar_lander.evaluation --run-dir experiments/<run-id> --record-videos` | Run the fixed 20-case evaluation and record clips |
-| `uv run python -m dqn_lunar_lander.evaluation.record --run-dir experiments/<run-id>` | Fill missing clip quotas using separate demos (up to 25 attempts) |
-| `uv run python -m dqn_lunar_lander.reporting --run-dir experiments/<run-id>` | Verify raw results and export reports |
+| `uv run poe train --resume experiments/<run-id>` | Resume the latest checkpoint in an existing run |
+| `uv run poe evaluate --run-dir experiments/<run-id> --record-videos` | Run the fixed 20-case evaluation and record clips |
+| `uv run poe record --run-dir experiments/<run-id>` | Fill missing clip quotas using separate demos (up to 25 attempts) |
+| `uv run poe analyze --run-dir experiments/<run-id>` | Inspect landing positions and target sensitivity in a separate diagnostic report |
+| `uv run poe report --run-dir experiments/<run-id>` | Verify raw results and export reports |
 
 Each executed subtask prints its log path and mirrors stdout and stderr to `logs/<task>-<UTC timestamp>.log`. Files include the exit code on completion and are ignored by Git. A successful check creates five separate log files. Install the dev group with the default `uv sync --locked` to use Poe.
 

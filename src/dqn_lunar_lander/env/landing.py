@@ -28,6 +28,22 @@ class LandingFacts:
     truncated: bool
 
 
+def landing_outcome(
+    x: np.float32, safe: bool, config: EnvironmentConfig
+) -> EpisodeOutcome:
+    """Classify physical landing position independently of the assigned target."""
+    if not safe:
+        return EpisodeOutcome.OTHER_FAILURE
+    half = config.zone_width / 2
+    for center, outcome in (
+        (config.left_center, EpisodeOutcome.SAFE_LEFT),
+        (config.right_center, EpisodeOutcome.SAFE_RIGHT),
+    ):
+        if np.float32(center - half) <= x <= np.float32(center + half):
+            return outcome
+    return EpisodeOutcome.SAFE_OUTSIDE
+
+
 class LandingEvaluator:
     def __init__(self, config: EnvironmentConfig, reward: RewardConfig):
         self._reward = reward
@@ -60,31 +76,19 @@ class LandingEvaluator:
         target_success = bool(safe and in_assigned_zone)
         wrong_zone = not in_assigned_zone
 
-        if safe and self._in_zone(x, self._config.left_center):
-            outcome = EpisodeOutcome.SAFE_LEFT
-        elif safe and self._in_zone(x, self._config.right_center):
-            outcome = EpisodeOutcome.SAFE_RIGHT
-        elif safe:
-            outcome = EpisodeOutcome.SAFE_OUTSIDE
-        else:
-            outcome = EpisodeOutcome.OTHER_FAILURE
-
-        adjustment = 0.0
         if target_success:
             adjustment = self._reward.success_bonus
+            reason = "safe landing in assigned zone"
         elif wrong_zone:
             adjustment = self._reward.wrong_zone_adjustment
-        reason = (
-            "safe landing in assigned zone"
-            if target_success
-            else "landing outside assigned zone"
-            if wrong_zone
-            else "unsafe landing inside assigned zone"
-        )
+            reason = "landing outside assigned zone"
+        else:
+            adjustment = 0.0
+            reason = "unsafe landing inside assigned zone"
         return LandingDecision(
             status=EpisodeStatus.SUCCESS if target_success else EpisodeStatus.FAILURE,
             reason=reason,
-            outcome=outcome,
+            outcome=landing_outcome(x, safe, self._config),
             target_success=target_success,
             safe_landing=safe,
             wrong_zone_landing=wrong_zone,
@@ -102,12 +106,6 @@ class LandingEvaluator:
             and abs(np.float32(facts.vy)) <= velocity_limit
             and abs(np.float32(facts.angular_velocity)) <= velocity_limit
         )
-
-    def _in_zone(self, x: np.float32, center: float) -> bool:
-        half_width = self._config.zone_width / 2
-        low = np.float32(center - half_width)
-        high = np.float32(center + half_width)
-        return low <= x <= high
 
     @staticmethod
     def _failure(reason: str, *, crash: bool = False) -> LandingDecision:

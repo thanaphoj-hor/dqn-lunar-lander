@@ -267,23 +267,10 @@ class EvaluationRunner:
             writer = csv.DictWriter(temporary, fieldnames=_RESULT_FIELDS)
             writer.writeheader()
             for record in records:
-                decision = record.decision
                 writer.writerow(
                     {
                         "run_id": self.run_directory.run_id,
-                        "episode_id": record.context.episode_id,
-                        "target_side": record.context.target_side.value,
-                        "reset_seed": record.context.reset_seed,
-                        "outcome": decision.outcome.value,
-                        "target_success": decision.target_success,
-                        "safe_landing": decision.safe_landing,
-                        "wrong_zone_landing": decision.wrong_zone_landing,
-                        "crash": decision.crash,
-                        "base_return": record.base_return,
-                        "reward_adjustment": decision.reward_adjustment,
-                        "total_return": record.total_return,
-                        "steps": record.steps,
-                        "final_x": record.final_x,
+                        **record.as_row(),
                         "checkpoint": checkpoint_reference,
                         "checkpoint_sha256": checkpoint_hash,
                     }
