@@ -45,7 +45,7 @@ With probability ε, sample a random action. Otherwise choose the largest online
 
 ## 8. Loss function
 
-For each sample, select the online output for the action actually taken. Compute y without gradients. A proposed loss is the minibatch mean of Smooth L1 between the selected output and y. It penalizes small errors quadratically and large errors linearly. Update only the online network.
+For each sample, select the online output for the action actually taken. Compute y without gradients. The baseline loss is the minibatch mean of Smooth L1 between the selected output and y. It penalizes small errors quadratically and large errors linearly. Use Adam to update only the online network.
 
 ## 9. Training loop
 
@@ -56,6 +56,8 @@ For each sample, select the online output for the action actually taken. Compute
 5. Repeat until termination or truncation. A time-limit truncation ends the episode but still allows bootstrapping from the final observation unless the task also terminated.
 6. Log return, assigned side, and landing outcome. Start the next episode.
 
+Select the best checkpoint on a fixed, balanced validation set using target success rate, then mean return, then the earlier checkpoint. Keep validation seeds separate from the official 20 cases. See [ARC-12](architecture.md) for the training pipeline.
+
 For the presentation, show reward and target success together. A safe landing on the wrong side is a failure even if the episode return is high. Report successful landings out of 20 evaluation episodes and show five successes covering both sides.
 
 ## 10. Hyperparameters
@@ -64,7 +66,7 @@ Record the following before training. Values are pending.
 
 | Setting | What it controls |
 |---|---|
-| Learning rate and optimizer | Size and direction of parameter updates |
+| Adam learning rate | Size of parameter updates |
 | Discount γ | Weight of future rewards |
 | Replay capacity and warm-up | History retained and when learning starts |
 | Batch size and update frequency | Samples and updates per training step |

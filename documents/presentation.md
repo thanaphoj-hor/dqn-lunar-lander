@@ -39,7 +39,7 @@ y = r + γ (1 − I(terminated)) max_a′ Q_target(s′, a′)
 L = mean over the minibatch of SmoothL1(δ)
 ```
 
-I is 1 when its condition holds and 0 otherwise. Apply landing adjustments once. Smooth L1 is the proposed loss. For a threshold of 1, it equals 0.5δ² when |δ| < 1 and |δ| − 0.5 otherwise.
+I is 1 when its condition holds and 0 otherwise. Apply landing adjustments once. The baseline uses Smooth L1 loss and Adam. For a threshold of 1, it equals 0.5δ² when |δ| < 1 and |δ| − 0.5 otherwise.
 
 **Worked example.** With r = 2, γ = 0.99, and maximum next Q = 10, a continuing transition has target 11.9. A terminal transition has target 2. A time limit alone still permits bootstrapping from the final observation.
 
