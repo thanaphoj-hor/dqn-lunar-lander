@@ -7,8 +7,7 @@ Use these checks to verify software behavior against [DEV-06](../documents/requi
 Run from the repository root after [environment setup](development-workflow.md).
 
 ```sh
-uv run --locked ruff check .
-uv run --locked python smoke_test.py
+uv run poe check
 ```
 
 The smoke test checks the original eight inputs, four actions, a PyTorch layer, and temporary PNG and MP4 output. It does not exercise the two-zone task.
@@ -24,10 +23,10 @@ The smoke test checks the original eight inputs, four actions, a PyTorch layer, 
 | Integration | Run a short seeded training cycle. Restore the model and exercise the reporting pipeline with known outcomes. Keep test data separate from reported trials. |
 | Artifacts | Inspect PNG resolution, PDF output, 720p MP4 playback, aspect ratio, native frame rate, markers, and final status. |
 
-Once the pytest suite exists, run targeted cases first, then run the suite with coverage.
+Use `uv run poe lint`, `uv run poe test`, or `uv run poe smoke` for individual tasks. Check the timestamped task files in `logs/` for output and exit codes. The current pytest suite checks task logging. For coverage run the following command.
 
 ```sh
-uv run --locked python -m pytest --cov --cov-report=term-missing
+uv run poe test --cov --cov-report=term-missing
 ```
 
 Record the command, pass and failure counts, skipped cases, and coverage gaps. Treat zero collected tests as missing coverage. Reproduce failures with the same seed and rerun the affected cases after fixing them.

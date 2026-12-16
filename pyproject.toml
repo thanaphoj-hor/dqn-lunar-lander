@@ -17,7 +17,20 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "poethepoet>=0.49.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.7",
 ]
+
+[tool.poe.tasks]
+lint = { cmd = "python scripts/run_logged.py lint -m ruff check .", help = "Check Python code with Ruff" }
+test = { cmd = "python scripts/run_logged.py test -m pytest tests", help = "Run the automated test suite" }
+smoke = { cmd = "python scripts/run_logged.py smoke smoke_test.py", help = "Check LunarLander, PyTorch, PNG and MP4 output" }
+check = { sequence = ["lint", "test", "smoke"], help = "Run lint, tests and the smoke check in order" }
+
+[tool.coverage.run]
+patch = ["subprocess"]
+
+[tool.coverage.report]
+omit = ["tests/*"]

@@ -147,6 +147,8 @@ Use pytest fixtures and injected substitutes for isolated unit tests. Run integr
 
 ### ARC-20 · CLI and execution flow
 
+The development task runner is available now. Run `uv run poe check` for lint, unit tests, and smoke checks. Each task writes a separate timestamped file under `logs/` and preserves the child process exit code. Keep these task logs separate from experiment data.
+
 For the planned application CLI, use Python argparse with one module entry point, `python -m dqn_lunar_lander`, delegating to the cli package. Planned subcommands are `check`, `train`, `resume`, `evaluate`, `record`, and `report`. Validation belongs to training. Evaluation records the official clips, while record fills demo shortfalls only. Return a nonzero exit code on failed checks. These commands are design targets and are not yet runnable.
 
 ### ARC-21 · Optional ground takeoff
@@ -209,7 +211,8 @@ dqn-lunar-lander/
 │   ├── integration/             Wrapper chain, short runs and recovery
 │   └── regression/              Reproducible cases for previous failures
 ├── experiments/<run_id>/        Generated data for one run
-├── scripts/                     Optional helpers that call the CLI
+├── scripts/                     Task logging and CLI helpers
+├── logs/                        Local Poe task logs, ignored by Git
 ├── smoke_test.py                Original environment check
 ├── .gitignore
 ├── .python-version
@@ -331,6 +334,7 @@ Select five distinct successful videos with at least two per side. Check H.264 M
 |---|---|---|
 | `configs/`, `manifest.json`, `environment_info.json`, `config_checksum.sha256` | Run setup | Resume, evaluation, audit |
 | `checkpoints/` | Trainer | Recovery and frozen policy loader |
+| `logs/run.log`, `logs/errors.log` | Planned application logging with run ID, timestamp, severity, and component | Debugging and failure diagnosis |
 | `logs/train.csv`, `logs/validation.csv`, TensorBoard event files | Training and validation runners | Diagnostics and selection |
 | `evaluation_schedule.csv`, `logs/evaluation.csv` | Schedule generator and evaluator | Verification and reporting |
 | `videos/` with sources, selections, metadata, and summary | Recorder | Presentation and audit |

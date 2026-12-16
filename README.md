@@ -34,10 +34,22 @@ With uv and Python 3.12.x, run these commands from the repository root.
 
 ```bash
 uv sync --locked
-uv run --locked python smoke_test.py
+uv run poe check
 ```
 
-The test checks the original eight observations, four actions, a PyTorch layer, and temporary MP4 and PNG exports. It deletes the sample files on exit. A passing run prints `OK: LunarLander-v3, 4 actions, PyTorch, MP4 and PNG`.
+## Tasks and log files
+
+| Command | Purpose |
+|---|---|
+| `uv run poe --help` | List available tasks |
+| `uv run poe lint` | Check Python code with Ruff |
+| `uv run poe test` | Run pytest under tests/ |
+| `uv run poe smoke` | Check the original Gymnasium environment |
+| `uv run poe check` | Run lint, test, and smoke in order, stopping at the first failure |
+
+Each executed subtask prints its log path and mirrors stdout and stderr to `logs/<task>-<UTC timestamp>.log`. Files include the exit code on completion and are ignored by Git. A successful check creates three separate log files. Install the dev group with the default `uv sync --locked` to use Poe.
+
+The smoke test checks the original eight observations, four actions, a PyTorch layer, and temporary MP4 and PNG exports. It deletes the sample files on exit. A passing run prints `OK: LunarLander-v3, 4 actions, PyTorch, MP4 and PNG`.
 
 ## Environment modification
 
