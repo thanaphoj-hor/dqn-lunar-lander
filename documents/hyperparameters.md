@@ -4,7 +4,7 @@
 
 [Architecture](architecture.md) · [Algorithm](algorithm.md) · [Requirements](requirement.md) · [Risk register](risk_assetment.md)
 
-The first airborne run uses the recommended values except for the revised episode and time limits (HYP-15 and HYP-16). These are design settings awaiting implementation and pilot validation. No training results are available.
+The airborne baseline uses the approved settings except for the revised episode and time limits (HYP-15 and HYP-16). The 3,000-episode run and its official evaluation are complete; measured results and limitations are summarized in the [code analysis](code_analysis.md).
 
 ## Fixed decisions
 
@@ -72,4 +72,4 @@ The Selected column gives the approved choice and value. The other options are r
 
 ## Recording decisions
 
-Transfer approved values to the appropriate YAML file when implementing configuration. Keep the run snapshot, validation results, and any later adjustments linked by run ID. Document changes made after the pilot without overwriting past results.
+The baseline settings are implemented in the YAML files and recorded in each run snapshot. The completed run ID is `20261216T123423Z-1ca14825`. Keep future adjustments in separate runs, link validation and official results by run ID, and do not overwrite existing evidence. See the [code analysis](code_analysis.md) before interpreting the baseline's low target-success rate.

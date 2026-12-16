@@ -1,6 +1,6 @@
 # dqn-lunar-lander · Standard DQN study guide
 
-Study guide for [DRL-02](requirement.md). This describes the planned baseline. No training results are available yet.
+Study guide for [DRL-02](requirement.md). The measured airborne baseline and its limitations are documented in the [code analysis](code_analysis.md).
 
 ## 1. Markov decision process (MDP)
 

@@ -2,9 +2,9 @@
 
 ## Project overview
 
-Can a lander follow a randomly assigned target while landing safely? This solo DRL course project will train a standard DQN agent to land in either the left or right zone.
+Can a lander follow a randomly assigned target while landing safely? This solo DRL course project implements and evaluates a standard DQN agent for landing in either the left or right zone.
 
-**Current status** — The airborne environment, DQN learner, resumable training pipeline, frozen evaluator, video recorder, metrics verifier, and report generator are implemented. The 100-test repository check passes. A two-episode real-environment pilot completed 241 training steps/updates; no official evaluation or policy clips have been produced. Terrain frames were manually reviewed and saved; generated video overlays still need visual review.
+**Current status** — The 3,000-episode airborne baseline and its 20-case official evaluation are complete. The run recorded 46 target successes during training and 1/20 in evaluation; most official episodes landed safely but outside the assigned zone. See [code analysis](documents/code_analysis.md) for the evidence, interpretation, and limitations.
 
 ## Project structure
 
@@ -17,6 +17,7 @@ Can a lander follow a randomly assigned target while landing safely? This solo D
 | [src/dqn_lunar_lander/reporting/](src/dqn_lunar_lander/reporting/) | Independent metrics verification and report exports |
 | [implementation-plan.md](documents/implementation-plan.md) | Phases, tasks, acceptance criteria, tests, and proposed commits |
 | [architecture.md](documents/architecture.md) | System diagrams, wrapper order, data contracts, and experiment outputs |
+| [code_analysis.md](documents/code_analysis.md) | Measured baseline results, performance diagnosis, and complexity refactor |
 | [requirement.md](documents/requirement.md) | Requirements, decisions, and future experiments |
 | [conflict.md](documents/conflict.md) | Design decisions and scoring rules |
 | [risk_assetment.md](documents/risk_assetment.md) | Project risks and mitigation plans |
@@ -121,7 +122,7 @@ The optional video route captures H.264 MP4 at 1280 × 720 and the environment's
 
 ## Experiment results
 
-A two-episode integration pilot completed 241 environment steps and DQN updates; it is not evidence of policy quality. No frozen baseline, official evaluation, or policy clips have been produced. Synthetic tests verify the 15/20 example matrix and reporting pipeline. The report command blocks on inconsistencies, then exports training returns with a trailing 100-episode mean and ±1 population SD, six rolling rates, an outcome heatmap, Markdown, JSON, 300 DPI PNG, and PDF. Only report measured run artifacts as results.
+The completed baseline is `experiments/20261216T123423Z-1ca14825`: 3,000 episodes and 922,005 training steps. Its frozen 20-case evaluation had 1 target success (1/10 left, 0/10 right); see the [code analysis](documents/code_analysis.md) for the measured landing breakdown and interpretation. The reporting command verifies raw results before exporting training returns with a trailing 100-episode mean and ±1 population SD, six rolling rates, an outcome heatmap, Markdown, JSON, 300 DPI PNG, and PDF. Treat the single run and 20 evaluation cases as limited evidence, not a definitive diagnosis.
 
 ## Future work
 

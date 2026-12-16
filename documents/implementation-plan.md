@@ -25,7 +25,7 @@
 - Store artifacts under `experiments/<run_id>/`. Keep test data, validation, official trials, and supplemental demos separate. Commit source, tests, and reviewed summaries. Exclude raw logs, checkpoints, and recordings from routine commits.
 - Follow the [development](../ai-workflow/development-workflow.md), [testing](../ai-workflow/testing-workflow.md), [evaluation](../ai-workflow/evaluation-workflow.md), and [commit](../ai-workflow/general-workflow.md) guides.
 
-**Current status — T01–T17 code is implemented locally and uncommitted.** `uv run poe check` passes lint, configuration validation, environment preflight, 100 tests, and smoke test. A real two-episode pilot completed 241 environment steps and DQN updates; deterministic tests and synthetic results cover the remaining pipeline. This does not demonstrate policy quality. Terrain frames were manually reviewed and saved under `experiments/pilot-20261216-01/visual_review/`; video overlay review, a frozen model, the official 20 trials, five real clips, and presentation rehearsal remain pending. Do not start the official schedule before a checkpoint is frozen.
+**Current status — airborne baseline complete; optional ground takeoff remains future work.** The run `experiments/20261216T123423Z-1ca14825` completed all 3,000 episodes and 922,005 training steps. Its frozen official evaluation and report contain 20 cases and 1 target success. `uv run poe check` passes all 101 tests, and the report command verifies the run artifacts. The low target-success rate and limits of this single run are recorded in [code analysis](code_analysis.md); do not treat the run as proof of a specific root cause.
 
 ## P0 · Foundation
 
