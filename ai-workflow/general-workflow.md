@@ -3,8 +3,10 @@
 ## Before editing
 
 1. Check the repository root, current branch, and working tree with `git status --short --branch`.
-2. Read [README.md](../README.md) and the relevant [requirements](../requirement.md). Follow the [requirements workflow](requirement-workflow.md) for unresolved design choices.
+2. Read [README.md](../README.md) and the relevant [requirements](../documents/requirement.md). Follow the [requirements workflow](requirement-workflow.md) for unresolved design choices.
 3. Preserve unrelated changes. Keep future experiments separate from the approved baseline.
+
+Keep project documentation in `documents/`, task guides in `ai-workflow/`, and the repository README at the root.
 
 ## Choose a task
 

@@ -10,9 +10,11 @@ Can a lander follow a randomly assigned target while landing safely? This solo D
 
 | File | Purpose |
 |---|---|
-| [requirement.md](requirement.md) | Requirements, decisions, and future experiments |
-| [algorithm.md](algorithm.md) | DQN study guide and training logic |
-| [presentation.md](presentation.md) | Presentation outline and optional technical notes |
+| [requirement.md](documents/requirement.md) | Requirements, decisions, and future experiments |
+| [conflict.md](documents/conflict.md) | Design decisions and scoring rules |
+| [risk_assetment.md](documents/risk_assetment.md) | Project risks and mitigation plans |
+| [algorithm.md](documents/algorithm.md) | DQN study guide and training logic |
+| [presentation.md](documents/presentation.md) | Presentation outline and optional technical notes |
 | [smoke_test.py](smoke_test.py) | Base environment and dependency checks |
 | [pyproject.toml](pyproject.toml), [uv.lock](uv.lock) | Project dependencies and locked versions |
 | [requirements.txt](requirements.txt) | Runtime dependency export |
@@ -49,7 +51,7 @@ Use Box2D sleep to confirm rest after ruling out crashes and horizontal exits. A
 
 ## DQN architecture
 
-Append `target_x` at index 8 to form a nine-element float32 observation. Use two fully connected layers of 128 units each with ReLU, then four linear Q-values for no thrust, left orientation thrust, main thrust, and right orientation thrust. Each network has 18,308 trainable parameters. See [algorithm.md](algorithm.md) for replay and target updates.
+Append `target_x` at index 8 to form a nine-element float32 observation. Use two fully connected layers of 128 units each with ReLU, then four linear Q-values for no thrust, left orientation thrust, main thrust, and right orientation thrust. Each network has 18,308 trainable parameters. See [algorithm.md](documents/algorithm.md) for replay and target updates.
 
 ## Configuration guide
 
@@ -84,4 +86,4 @@ No training or evaluation runs have been completed. Report raw returns, a traili
 
 ## Future work
 
-Start Phase 2 only if time remains after baseline training, the 20 scheduled evaluations, all required plots, and five qualifying videos are complete. Require at least 14/20 successes overall (70%) and at least 6/10 on each side (60%). These are internal planning thresholds. Only the scheduled trials count. Phase 2 tests ground takeoff from the center. In this mode, require five consecutive steps with both legs clear and an observation height gain of at least 0.10 before checking landings. Later comparisons include alternative observations, landing thresholds, impact detection, target-based reward shaping, Double DQN, a dueling architecture, and wider hidden layers. See [requirement.md](requirement.md) for the full list.
+Start Phase 2 only if time remains after baseline training, the 20 scheduled evaluations, all required plots, and five qualifying videos are complete. Require at least 14/20 successes overall (70%) and at least 6/10 on each side (60%). These are internal planning thresholds. Only the scheduled trials count. Phase 2 tests ground takeoff from the center. In this mode, require five consecutive steps with both legs clear and an observation height gain of at least 0.10 before checking landings. Later comparisons include alternative observations, landing thresholds, impact detection, target-based reward shaping, Double DQN, a dueling architecture, and wider hidden layers. See [requirement.md](documents/requirement.md) for the full list.

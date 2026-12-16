@@ -4,7 +4,7 @@ Use this process to turn a project brief or change request into decisions that c
 
 ## 1. Draft the requirements
 
-Read the original brief and [requirement.md](../requirement.md). Separate course obligations, proposed implementation choices, optional work, and future experiments. Preserve the exact meaning of mandatory criteria.
+Read the original brief and [requirement.md](../documents/requirement.md). Separate course obligations, proposed implementation choices, optional work, and future experiments. Preserve the exact meaning of mandatory criteria.
 
 Use one testable requirement per row and a stable three-letter category code. Keep an existing ID when wording or row numbers change.
 
@@ -28,7 +28,7 @@ Wait for the user's selection before recording a new decision. Accept custom ans
 
 ## 3. Review conflicts
 
-Create or update [conflict.md](../conflict.md). Check related requirements for incompatible assumptions, overlapping outcome definitions, unclear thresholds, and differences between training and evaluation.
+Create or update [conflict.md](../documents/conflict.md). Check related requirements for incompatible assumptions, overlapping outcome definitions, unclear thresholds, and differences between training and evaluation.
 
 - Assign a stable ID such as C01 and cite each affected requirement.
 - Describe a concrete failure case, alternative resolutions, and an acceptance check.
@@ -37,7 +37,7 @@ Create or update [conflict.md](../conflict.md). Check related requirements for i
 
 ## 4. Assess risks
 
-Create or update [risk_assetment.md](../risk_assetment.md). Use the existing filename so links stay valid. For each risk record its ID, affected requirements, failure mode, likelihood, impact, warning signs, mitigation, and verification evidence.
+Create or update [risk_assetment.md](../documents/risk_assetment.md). Use the existing filename so links stay valid. For each risk record its ID, affected requirements, failure mode, likelihood, impact, warning signs, mitigation, and verification evidence.
 
 Score likelihood and impact from 1 to 3 and multiply them. Review high risks (6–9) first, followed by medium (3–4) and low (1–2). Use choices for mitigation decisions. Reassess after testing and retain unresolved risks even after a related design decision is approved.
 

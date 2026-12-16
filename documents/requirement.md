@@ -19,7 +19,7 @@
 | 13 | DRL-02 | Prepare [algorithm.md](algorithm.md) and explain the MDP, Q-learning, Bellman equation, DQN architecture, experience replay, target network, epsilon-greedy exploration, loss function, training loop, and hyperparameters. |
 | 14 | REP-01 | Plot total reward for every training episode. Starting at episode 100, overlay the trailing 100-episode mean and shade the range from one standard deviation below to one above that mean, using the same window. |
 | 15 | REP-02 | Alongside training reward, report six rates over the last 100 episodes starting at episode 100: overall target success, left-target success, right-target success, safe landing, wrong-zone landing, and crash. For each side, divide successes by episodes assigned to that side (N/A if none). For all other rates, divide counts by 100. Flag every non-crash landing outside the target as wrong-zone, including unsafe stops. Unsafe stops remain other failures in the heatmap. Safe landings meet LDG-01’s physical criteria regardless of zone, so they can overlap with wrong-zone landings. |
-| 16 | EVL-01 | Evaluate the frozen model for 20 episodes with ε = 0. Use a fixed, recorded seed to shuffle 10 left and 10 right targets and generate a reproducible sequence of environment reset seeds. Automatically generate `evaluation_schedule.csv` once per evaluation set with columns `episode_id`, `target_side`, and `reset_seed`. Reuse the saved schedule across models. Verify observation index 8 matches each scheduled target. |
+| 16 | EVL-01 | Select the best checkpoint using a separate validation seed set. Evaluate the frozen model for 20 episodes with ε = 0. Use a fixed, recorded seed to shuffle 10 left and 10 right targets and generate a reproducible sequence of environment reset seeds. Automatically generate `evaluation_schedule.csv` once per evaluation set with columns `episode_id`, `target_side`, and `reset_seed`. Reuse the saved schedule across models. Verify observation index 8 matches each scheduled target. |
 | 17 | EVL-02 | Report the evaluation success rate as (successful landings in the assigned zone / 20) × 100%. Report left and right success rates separately (10 episodes per side), mean and standard deviation of episode returns, safe landing, wrong-zone landing and crash rates across all 20 episodes using REP-02 definitions, and mean episode length in steps. Export one CSV row per episode with episode ID, reset seed, target side, exactly one actual outcome (safe left, safe right, safe outside both zones, or other failure), four Boolean flags (target success, safe landing, wrong-zone landing, crash), total reward, and step count. Compute each rate separately because flags can overlap. |
 | 18 | VID-01 | Show five MP4 videos of successful landings. Mark both zones and highlight the assigned target. Display the episode ID, target side, and cumulative reward. Show the final outcome (success or failure) when the episode ends. |
 | 19 | VID-02 | Show five successful landings: two in the left target zone, two in the right target zone, and one in either zone. Select successful clips from the 20 evaluation episodes first. For any shortfall, record additional demonstrations using the same frozen checkpoint with ε = 0. Label them with separate demo IDs and exclude them from the evaluation CSV, metrics, and heatmap. |
@@ -44,7 +44,7 @@
 | 29 | DEV-07 | Return a NumPy array of shape `(9,)` and dtype `np.float32` from both `reset()` and `step()` as the observation. Preserve the original eight values and set index 8 to `target_x` (−0.3 left, +0.3 right) in the same coordinates as the lander’s x position. Use `Discrete(4)` with integer actions 0–3. Compare zone endpoints, absolute tilt, and absolute velocities inclusively using `np.float32` thresholds. Convert the tilt limit from degrees to radians before casting. Do not round or add a tolerance. |
 | 30 | DEV-08 | Store settings in six files under `configs/`: `environment.yaml`, `reward.yaml`, `dqn.yaml`, `training.yaml`, `evaluation.yaml`, and `video.yaml`. Load YAML with PyYAML safe_load and validate types and parameter ranges with Pydantic before training or evaluation. Reject invalid settings. Before training, save the effective settings in `experiments/<run_id>/configs/` alongside sibling directories `checkpoints/`, `logs/`, `plots/`, and `videos/`. Load the saved configuration for evaluation so zone boundaries, tilt and velocity thresholds, and landing rewards match training. |
 | 31 | DEV-09 | Use the EVL-02 CSV to produce a count table and heatmap with assigned targets as rows and four mutually exclusive outcomes as columns (safe left, safe right, safe outside both zones, other failure). Count each episode once using its actual outcome. Each row must total 10 episodes, and the two correct-side cells must sum to the number of target successes. Report success rates for both targets and their absolute difference in percentage points. |
-| 32 | DEV-10 | Maintain an English [README.md](README.md) covering project overview, structure, installation, environment modifications, DQN architecture, configuration, training, evaluation, video recording, experiment results, and future work. |
+| 32 | DEV-10 | Maintain an English [README.md](../README.md) covering project overview, structure, installation, environment modifications, DQN architecture, configuration, training, evaluation, video recording, experiment results, and future work. |
 | 33 | DEV-11 | If ground takeoff (EXT-B) is completed successfully, demonstrate it during the presentation and compare its results with the airborne baseline. |
 
 ## Future work for EXT-A
@@ -113,3 +113,15 @@ Keep the same rest, contact, and target-zone requirements. Test these alternativ
 | No | Req No. | Description |
 |---:|---|---|
 | 1 | DEV-04-C | Compare the baseline with two 256-unit hidden layers, keeping the inputs, ReLU activations, linear outputs, training budget, and evaluation cases unchanged. |
+
+## Future work for R09
+
+| No | Req No. | Description |
+|---:|---|---|
+| 1 | R09-C | Train with three independent seeds, add a separate 100-episode evaluation, and report 95% confidence intervals for success rates. Keep extended results separate from the official 20 trials. |
+
+## Future work for R13
+
+| No | Req No. | Description |
+|---:|---|---|
+| 1 | R13-C | Add a takeoff-specific timeout, maximum height tracking, takeoff success rate, state transition logs, and an automated ground-versus-air performance report. The basic comparison in DEV-11 remains required if EXT-B succeeds. |

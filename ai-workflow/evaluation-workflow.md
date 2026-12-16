@@ -1,10 +1,10 @@
 # dqn-lunar-lander · Evaluation workflow
 
-Use this protocol once the evaluation entry point and trained checkpoint exist. Follow [EVL-01, EVL-02, and DEV-09](../requirement.md) and the [approved scoring rules](../conflict.md).
+Use this protocol once the evaluation entry point and trained checkpoint exist. Follow [EVL-01, EVL-02, and DEV-09](../documents/requirement.md) and the [approved scoring rules](../documents/conflict.md).
 
 ## 1. Freeze the experiment
 
-Select the checkpoint before inspecting final evaluation results. Record its run ID and restore the saved configuration. Validate feature order and layer sizes. Disable learning and set ε = 0.
+Compare candidate checkpoints on the same recorded validation seeds using a predefined metric. Verify that validation and official reset seeds do not overlap. Save the validation scores separately and freeze the selected checkpoint before running the 20 official trials. Never use official results to tune or reselect the checkpoint. Record its run ID and restore the saved configuration. Validate feature order and layer sizes. Disable learning and set ε = 0.
 
 ## 2. Run the scheduled trials
 
@@ -23,4 +23,32 @@ Run each scheduled episode once. Verify observation index 8 matches the assigned
 
 Export the count table and heatmap. Save plots as 300 DPI PNG and PDF. Select five successful clips with at least two per side. Fill shortfalls using the same frozen policy with separate demo IDs. Exclude extra recordings from the evaluation CSV, metrics, and heatmap. Report any remaining shortfall.
 
-Update the [presentation](../presentation.md) and [README](../README.md) with measured results. Apply C12 only when deciding whether to attempt optional ground takeoff. Preserve the airborne results for comparison.
+Update the [presentation](../documents/presentation.md) and [README](../README.md) with measured results. Apply C12 only when deciding whether to attempt optional ground takeoff. Preserve the airborne results for comparison.
+
+## R07 recording quota
+
+1. Record the 20 scheduled trials under `videos/evaluation/`. Verify each MP4 decodes through the final frame at 1280 × 720 and native frame rate. Match the result and assigned side to the episode record. Count only distinct successful episodes with valid clips.
+2. Automatically check for at least two left successes, two right successes, and five total. If needed, record demos under `videos/extra/` with separate IDs, the same frozen checkpoint, and ε = 0. Target the missing side first. Either side may fill the fifth slot.
+3. Stop when the quota is met or the configured extra-attempt limit is reached. Count failures and invalid recordings toward the limit. Choose the limit during configuration review. Never add demos to the 20 evaluation results.
+4. Copy the selected clips into `videos/selected/`. Preserve originals and unused successes as backups. Write `videos/metadata.csv` with source, episode or demo ID, seed, checkpoint, side, outcome, path, validation result, and selection status.
+5. Automatically generate `videos/recording_summary.json` with counts by side and source, extra attempts, rejected files, selected IDs, and any shortfall. Verify overlays and playback before presenting.
+
+## R10 metric consistency
+
+Before generating plots or final reports, use one shared calculator for the training and evaluation metrics. Independently recompute them from raw episode records without calling that calculator. Keep validation, official trials, and supplemental demos separate.
+
+Compare counts, denominators, rolling windows, and heatmap cells. Match training CSV and TensorBoard metrics by run, episode, and metric. Require exact counts and matching N/A states. Document numerical tolerances for floating-point values. Automatically write a consistency report with expected and observed values for discrepancies. On failure, preserve raw data and diagnostics, block final plots and reports, and rerun checks after correction.
+
+## R12 report generation
+
+After R10 passes, automatically generate the following files under `experiments/<run_id>/reports/` using the manifest, saved configuration, checkpoint metadata, verified evaluation CSV, and plots from that run.
+
+| Output | Content |
+|---|---|
+| experiment_summary.md | Run ID, code revision, checkpoint, algorithm, training budget, results, and limitations |
+| hyperparameters.md | Markdown table of effective settings with configuration references |
+| evaluation_results.md | Markdown tables of verified counts, denominators, rates, reward statistics, and outcome breakdown |
+| presentation_data.json | Run ID, checkpoint reference, numeric results, units, and source paths for slides |
+| plots/ | Verified figures used in the report |
+
+Use one set of verified values for all exports. Link each table and figure to its source. Update the README and presentation notes from these artifacts, label future work separately, and manually review claims before presenting.
