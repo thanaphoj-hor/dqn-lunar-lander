@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import math
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from itertools import pairwise
-from pathlib import Path
 from typing import Any
 
 import gymnasium as gym
@@ -409,7 +407,20 @@ class DQNAgent:
         action_seed: int,
     ):
         self.settings = settings
-        self.device = torch.device(resolve_device(device))
+        if device == "auto":
+            if torch.cuda.is_available():
+                device = "cuda"
+            elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+                device = "mps"
+            else:
+                device = "cpu"
+        if device == "cuda" and not torch.cuda.is_available():
+            raise ValueError("CUDA was requested but is not available")
+        if device == "mps" and not (
+            hasattr(torch.backends, "mps") and torch.backends.mps.is_available()
+        ):
+            raise ValueError("MPS was requested but is not available")
+        self.device = torch.device(device)
         torch.manual_seed(seed)
         if self.device.type == "cuda":
             torch.cuda.manual_seed_all(seed)
@@ -556,52 +567,22 @@ class TrainingState:
             self.agent.update(self.replay.sample(self.settings.batch_size))
 
 
-def resolve_device(requested: str) -> str:
-    if requested != "auto":
-        if requested == "cuda" and not torch.cuda.is_available():
-            raise ValueError("CUDA was requested but is not available")
-        if requested == "mps" and not (
-            hasattr(torch.backends, "mps") and torch.backends.mps.is_available()
-        ):
-            raise ValueError("MPS was requested but is not available")
-        return requested
-    if torch.cuda.is_available():
-        return "cuda"
-    if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
-        return "mps"
-    return "cpu"
-
-
-def make_schedule(
-    episodes: int,
+def make_evaluation_schedule(
     seed_sequence: np.random.SeedSequence,
-    prefix: str,
 ) -> tuple[EpisodeCase, ...]:
-    if episodes <= 0 or episodes % 2:
-        raise ValueError("schedule size must be a positive even number")
+    episodes = 20
     rng = np.random.default_rng(seed_sequence)
     sides = np.array(["left"] * (episodes // 2) + ["right"] * (episodes // 2))
     rng.shuffle(sides)
     seeds = rng.integers(0, 2**32, size=episodes, dtype=np.uint32)
     return tuple(
         EpisodeCase(
-            episode_id=f"{prefix}-{index + 1:03d}",
+            episode_id=f"evaluation-{index + 1:03d}",
             target_side=str(side),
             reset_seed=int(seeds[index]),
         )
         for index, side in enumerate(sides)
     )
-
-
-def write_schedule(path: Path, cases: tuple[EpisodeCase, ...]) -> None:
-    with path.open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(
-            stream,
-            fieldnames=("episode_id", "target_side", "reset_seed"),
-        )
-        writer.writeheader()
-        for case in cases:
-            writer.writerow(asdict(case))
 
 
 def play_episode(
@@ -666,68 +647,10 @@ def play_episode(
     )
 
 
-RESULT_FIELDS = (
-    "episode_id",
-    "target_side",
-    "reset_seed",
-    "outcome",
-    "target_success",
-    "safe_landing",
-    "wrong_zone_landing",
-    "crash",
-    "base_return",
-    "reward_adjustment",
-    "total_return",
-    "steps",
-    "final_x",
-    "epsilon",
-)
-
-
-def write_results(
-    path: Path,
-    results: list[EpisodeResult],
-) -> None:
-    with path.open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=RESULT_FIELDS)
-        writer.writeheader()
-        for result in results:
-            writer.writerow(asdict(result))
-
-
-def append_result(writer: csv.DictWriter, result: EpisodeResult) -> None:
-    writer.writerow(asdict(result))
-
-
-def print_summary(label: str, results: list[EpisodeResult]) -> None:
-    if not results:
-        return
-    successes = sum(result.target_success for result in results)
-    safe = sum(result.safe_landing for result in results)
-    wrong = sum(result.wrong_zone_landing for result in results)
-    crashes = sum(result.crash for result in results)
-    returns = np.asarray([result.total_return for result in results], dtype=np.float64)
-    steps = np.asarray([result.steps for result in results], dtype=np.float64)
-    print(
-        f"{label}: target={successes}/{len(results)} "
-        f"({100 * successes / len(results):.1f}%), "
-        f"safe={100 * safe / len(results):.1f}%, "
-        f"wrong-zone={100 * wrong / len(results):.1f}%, "
-        f"crash={100 * crashes / len(results):.1f}%, "
-        f"return={returns.mean():.2f}±{returns.std():.2f}, "
-        f"steps={steps.mean():.1f}"
-    )
-    for side in ("left", "right"):
-        side_results = [result for result in results if result.target_side == side]
-        side_successes = sum(result.target_success for result in side_results)
-        print(f"  {side}: target={side_successes}/{len(side_results)}")
-
-
 def run_evaluation(
     settings: Settings,
     agent: DQNAgent,
     cases: tuple[EpisodeCase, ...],
-    output_path: Path,
 ) -> list[EpisodeResult]:
     environment = ProjectEnvironment(settings, target_seed=settings.seed + 20)
     results: list[EpisodeResult] = []
@@ -748,31 +671,40 @@ def run_evaluation(
             )
     finally:
         environment.close()
-    write_results(output_path, results)
+    successes = sum(result.target_success for result in results)
+    safe = sum(result.safe_landing for result in results)
+    wrong = sum(result.wrong_zone_landing for result in results)
+    crashes = sum(result.crash for result in results)
+    returns = np.asarray([result.total_return for result in results], dtype=np.float64)
+    steps = np.asarray([result.steps for result in results], dtype=np.float64)
+    print(
+        f"Evaluation: target={successes}/{len(results)} "
+        f"({100 * successes / len(results):.1f}%), "
+        f"safe={100 * safe / len(results):.1f}%, "
+        f"wrong-zone={100 * wrong / len(results):.1f}%, "
+        f"crash={100 * crashes / len(results):.1f}%, "
+        f"return={returns.mean():.2f}±{returns.std():.2f}, "
+        f"steps={steps.mean():.1f}"
+    )
+    for side in ("left", "right"):
+        side_results = [result for result in results if result.target_side == side]
+        side_successes = sum(result.target_success for result in side_results)
+        print(f"  {side}: target={side_successes}/{len(side_results)}")
     return results
 
 
 class TrainingRun:
-    def __init__(self, settings: Settings, args: argparse.Namespace):
+    def __init__(self, settings: Settings, device: str):
         self.settings = settings
-        self.output_dir = Path(args.output_dir)
-        self.output_dir.mkdir(parents=True, exist_ok=True)
-        if any(self.output_dir.iterdir()):
-            raise FileExistsError(f"output directory is not empty: {self.output_dir}")
-
         seed_streams = np.random.SeedSequence(settings.seed).spawn(6)
         self.reset_rng = np.random.default_rng(seed_streams[0])
         target_seed = int(seed_streams[1].generate_state(1)[0])
         replay_seed = int(seed_streams[2].generate_state(1)[0])
         torch_seed = int(seed_streams[3].generate_state(1)[0])
-        self.evaluation_cases = make_schedule(20, seed_streams[5], "evaluation")
-        write_schedule(
-            self.output_dir / "evaluation_schedule.csv",
-            self.evaluation_cases,
-        )
+        self.evaluation_cases = make_evaluation_schedule(seed_streams[5])
         self.agent = DQNAgent(
             settings,
-            device=args.device,
+            device=device,
             seed=torch_seed,
             action_seed=int(seed_streams[4].generate_state(1)[0]),
         )
@@ -784,7 +716,7 @@ class TrainingRun:
         )
         self.completed_episodes = 0
 
-    def run(self) -> int:
+    def run(self) -> list[EpisodeResult]:
         started = time.monotonic()
         try:
             self._run_training_loop(started)
@@ -794,35 +726,16 @@ class TrainingRun:
         if self.completed_episodes == 0:
             raise TimeoutError("training time limit expired before the first episode")
         self.agent.online.eval()
-        results = run_evaluation(
-            self.settings,
-            self.agent,
-            self.evaluation_cases,
-            self.output_dir / "evaluation.csv",
-        )
-        print_summary("Official evaluation", results)
-        print(
-            f"Saved evaluation schedule and training/evaluation CSVs under {self.output_dir}."
-        )
-        return 0
+        return run_evaluation(self.settings, self.agent, self.evaluation_cases)
 
     def _run_training_loop(self, started: float) -> None:
-        training_path = self.output_dir / "training.csv"
-        with training_path.open("w", encoding="utf-8", newline="") as train_stream:
-            train_writer = csv.DictWriter(train_stream, fieldnames=RESULT_FIELDS)
-            train_writer.writeheader()
-            for episode in range(1, self.settings.max_episodes + 1):
-                if time.monotonic() - started >= self.settings.max_minutes * 60:
-                    print("Training stopped at the wall-clock time limit.")
-                    break
-                self._train_episode(episode, train_writer, train_stream)
+        for episode in range(1, self.settings.max_episodes + 1):
+            if time.monotonic() - started >= self.settings.max_minutes * 60:
+                print("Training stopped at the wall-clock time limit.")
+                break
+            self._train_episode(episode)
 
-    def _train_episode(
-        self,
-        episode: int,
-        writer: csv.DictWriter,
-        stream,
-    ) -> None:
+    def _train_episode(self, episode: int) -> None:
         reset_seed = int(self.reset_rng.integers(0, 2**32, dtype=np.uint32))
         result, mean_epsilon = play_episode(
             self.training_environment,
@@ -831,8 +744,6 @@ class TrainingRun:
             reset_seed=reset_seed,
             training=self.training_state,
         )
-        append_result(writer, result)
-        stream.flush()
         self.completed_episodes = episode
         print(
             f"[Train {episode}/{self.settings.max_episodes}] "
@@ -842,23 +753,14 @@ class TrainingRun:
         )
 
 
-def train(args: argparse.Namespace) -> int:
-    settings = Settings(
-        algorithm=args.algorithm,
-        seed=args.seed,
-        max_episodes=args.episodes,
-        max_minutes=args.max_minutes,
-        max_episode_steps=args.max_episode_steps,
-        batch_size=args.batch_size,
-        warmup_steps=args.warmup_steps,
-        replay_capacity=args.replay_capacity,
-        update_every_steps=args.update_every_steps,
+def train(settings: Settings, device: str = "auto") -> list[EpisodeResult]:
+    return TrainingRun(settings, device).run()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Standalone core DQN/Double DQN LunarLander experiment."
     )
-    run = TrainingRun(settings, args)
-    return run.run()
-
-
-def add_training_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--algorithm", choices=("dqn", "double_dqn"), default="double_dqn"
     )
@@ -873,25 +775,23 @@ def add_training_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--device", choices=("auto", "cpu", "cuda", "mps"), default="auto"
     )
-    parser.add_argument("--output-dir", default="project_result_output")
-
-
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Standalone core DQN/Double DQN LunarLander experiment."
-    )
-    add_training_arguments(parser)
-    return parser
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = build_parser()
     args = parser.parse_args(argv)
+    settings = Settings(
+        algorithm=args.algorithm,
+        seed=args.seed,
+        max_episodes=args.episodes,
+        max_minutes=args.max_minutes,
+        max_episode_steps=args.max_episode_steps,
+        batch_size=args.batch_size,
+        warmup_steps=args.warmup_steps,
+        replay_capacity=args.replay_capacity,
+        update_every_steps=args.update_every_steps,
+    )
     try:
-        return int(train(args))
-    except (ValueError, FileExistsError, FileNotFoundError, TimeoutError) as error:
+        train(settings, args.device)
+    except (ValueError, TimeoutError) as error:
         parser.error(str(error))
-    return 2
+    return 0
 
 
 if __name__ == "__main__":
