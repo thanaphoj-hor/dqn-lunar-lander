@@ -9,6 +9,7 @@ from pathlib import Path
 
 from dqn_lunar_lander.agent import DQNAgent
 from dqn_lunar_lander.config import ConfigManager, ProjectConfig
+from dqn_lunar_lander.config.logging import episode_summary, log
 from dqn_lunar_lander.env import EpisodeCase, EpisodeRecord
 from dqn_lunar_lander.training.checkpoint import load_checkpoint, verify_features
 from dqn_lunar_lander.training.run_directory import RunDirectory
@@ -175,6 +176,7 @@ class EvaluationRunner:
                 video_path=video_path,
             )
             records.append(record)
+            log.info("[Evaluate %d/%d] %s", len(records), len(schedule), episode_summary(record))
             if video_path is not None:
                 expected_fps = int(
                     getattr(self.environment, "metadata", {}).get("render_fps", 50)

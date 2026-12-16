@@ -2,7 +2,7 @@
 
 ## Behavior audit
 
-Option A now passes the same RewardConfig to landing classification and validation. The pre-fix observations below describe the original baseline. Its default reward values are unchanged. The regression test exercises the full wrapper stack with +321 and −45. See the [configuration guide](../doc/env/config-guide.md).
+Option A now passes the same RewardConfig to landing classification and validation. The pre-fix observations below describe the original baseline. Its default reward values are unchanged. The regression test exercises the full wrapper stack with +321 and −45. See the [configuration guide](project/config-guide.md).
 
 Run `uv run poe analyze --run-dir experiments/<run-id>` with a saved config snapshot. The command replaces only the diagnostic report at `diagnostics/behavior.json` inside the run. Training and evaluation CSVs are summarized separately when present. Use `--pairs 0` for CSV analysis alone. With best.pt, the default probe runs 20 pairs on CPU using the run manifest and both schedules. Seeds start at 80100 and skip official and validation seeds. A missing checkpoint skips the probe.
 

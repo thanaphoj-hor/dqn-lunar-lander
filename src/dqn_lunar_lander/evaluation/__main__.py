@@ -3,6 +3,7 @@ from pathlib import Path
 
 from dqn_lunar_lander.agent import DQNAgent
 from dqn_lunar_lander.config import ConfigManager
+from dqn_lunar_lander.config.logging import configure_progress
 from dqn_lunar_lander.env import EnvironmentFactory, RunMode
 from dqn_lunar_lander.training.run_directory import RunDirectory
 
@@ -21,6 +22,7 @@ def main() -> None:
         help="record RGB evaluation clips at the environment's native frame rate",
     )
     arguments = parser.parse_args()
+    configure_progress()
 
     run_directory = RunDirectory.open_existing(arguments.run_dir)
     config = ConfigManager.restore(

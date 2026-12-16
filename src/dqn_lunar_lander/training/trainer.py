@@ -7,6 +7,7 @@ import numpy as np
 
 from dqn_lunar_lander.agent import DQNAgent, ReplayBuffer
 from dqn_lunar_lander.config import ConfigManager, ProjectConfig
+from dqn_lunar_lander.config.logging import episode_summary, log
 from dqn_lunar_lander.env import (
     EpisodeCase,
     EpisodeRecord,
@@ -91,6 +92,16 @@ class Trainer:
         metrics, warnings = self.monitor.add(record, episode=step)
         self.logs.diagnostics(step, record.context.reset_seed, metrics, warnings)
         self._record_benchmark()
+        log.info(
+            "[Train %d/%d] %s epsilon=%.4f elapsed=%.1fs",
+            step, self.max_episodes, episode_summary(record), epsilon, self.elapsed_seconds,
+        )
+        if metrics is not None:
+            log.info(
+                "[Last %d] safe=%.1f%% target=%.1f%%",
+                self.config.training.rolling_window,
+                metrics["safe_landing_rate_pct"], metrics["target_success_rate_pct"],
+            )
 
         training = self.config.training
         stop = False
@@ -107,6 +118,11 @@ class Trainer:
 
     def run(self) -> TrainingResult:
         self._start_time = time.monotonic()
+        log.info(
+            "[Run %s] device=%s inputs=%d shaping=%s seed=%d",
+            self.run_directory.run_id, self.agent.device, self.config.dqn.input_dim,
+            self.config.reward.shaping, self.config.training.master_seed,
+        )
         budget_seconds = self.config.training.max_minutes * 60
         stop_reason = "episode_limit"
         try:
@@ -277,6 +293,10 @@ class Trainer:
         better = successes > self.best_successes or (
             successes == self.best_successes and mean_return > self.best_mean_return
         )
+        log.info(
+            "[Validation EP %d] target=%d/%d mean_reward=%.2f",
+            self.completed_episodes, successes, validation["episodes"], mean_return,
+        )
         success_improved = (
             successes
             >= self.best_successes + self.config.training.min_improvement_successes
@@ -288,6 +308,7 @@ class Trainer:
                 self.run_directory.path / "checkpoints" / "best.pt",
                 self._checkpoint_state(),
             )
+            log.info("[Checkpoint] Saved new best to %s", self.run_directory.path / "checkpoints/best.pt")
             self.run_directory.update_manifest(
                 best_checkpoint="checkpoints/best.pt",
                 best_validation_successes=successes,

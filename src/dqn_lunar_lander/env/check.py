@@ -1,3 +1,4 @@
+import argparse
 from pathlib import Path
 
 from dqn_lunar_lander.config import ConfigManager
@@ -7,7 +8,11 @@ from .factory import EnvironmentFactory
 
 
 def main() -> None:
-    config = ConfigManager.load(Path("configs"))
+    parser = argparse.ArgumentParser(
+        description="Check the wrapped LunarLander environment."
+    )
+    parser.add_argument("--config-dir", type=Path, default=Path("configs"))
+    config = ConfigManager.load(parser.parse_args().config_dir)
     environment = EnvironmentFactory(config, seed=config.training.master_seed).create(
         RunMode.TEST
     )

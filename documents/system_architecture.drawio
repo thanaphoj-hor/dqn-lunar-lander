@@ -1,0 +1,142 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" compressed="false">
+  <diagram name="System architecture" id="system-architecture">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1480" pageHeight="1100" background="#FFFFFF" arrows="1" connect="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="DQN LunarLander   /   System architecture" style="text;strokeColor=none;fillColor=none;align=left;fontSize=30;fontStyle=1;fontColor=#172F49;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="40" y="20" width="1400" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="01    APPLICATION     •     Discrete control, two assigned targets and independent B / C switches" style="text;strokeColor=none;fillColor=none;align=left;fontSize=16;fontStyle=0;fontColor=#2457A6;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="40" y="68" width="1400" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="cli" value="&lt;b&gt;Command line&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:14px&quot;&gt;main.py  •  uv run poe&lt;br&gt;Project-relative paths&lt;/span&gt;" style="rounded=1;arcSize=12;spacing=5;fontSize=17;strokeWidth=1.5;strokeColor=#172F49;fillColor=#ECF1F6;fontColor=#172F49;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="40" y="122" width="290" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="app" value="&lt;b&gt;Application router&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:14px&quot;&gt;src/app.py&lt;br&gt;Select task and forward arguments&lt;/span&gt;" style="rounded=1;arcSize=12;spacing=5;fontSize=17;strokeWidth=1.5;strokeColor=#172F49;fillColor=#ECF1F6;fontColor=#172F49;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="410" y="122" width="290" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="logger" value="&lt;b&gt;Task logging&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:14px&quot;&gt;config/logging/logging.py&lt;br&gt;Run subprocess and mirror output&lt;/span&gt;" style="rounded=1;arcSize=12;spacing=5;fontSize=17;strokeWidth=1.5;strokeColor=#172F49;fillColor=#ECF1F6;fontColor=#172F49;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="780" y="122" width="290" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="console" value="&lt;b&gt;Console + task logs&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:14px&quot;&gt;console.py  •  file.py  •  progress.py&lt;br&gt;logs/&amp;lt;task&amp;gt;-&amp;lt;timestamp&amp;gt;.log&lt;/span&gt;" style="rounded=1;arcSize=12;spacing=5;fontSize=17;strokeWidth=1.5;strokeColor=#172F49;fillColor=#ECF1F6;fontColor=#172F49;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="1150" y="122" width="290" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" parent="1" source="cli" target="app" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.7;strokeColor=#172F49;fontColor=#172F49;fontStyle=1;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;dashed=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" parent="1" source="app" target="logger" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.7;strokeColor=#172F49;fontColor=#172F49;fontStyle=1;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;dashed=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" parent="1" source="logger" target="console" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.7;strokeColor=#172F49;fontColor=#172F49;fontStyle=1;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;dashed=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="runtime" value="02    EXPERIMENT RUNTIME" style="text;strokeColor=none;fillColor=none;align=left;fontSize=16;fontStyle=1;fontColor=#2457A6;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="40" y="252" width="600" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="config" value="&lt;b&gt;ConfigManager&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:14px&quot;&gt;Six YAML files  •  Pydantic&lt;br&gt;Resolve feature order and dimensions&lt;/span&gt;" style="rounded=1;arcSize=12;spacing=5;fontSize=17;strokeWidth=1.5;strokeColor=#2457A6;fillColor=#E9F1FF;fontColor=#172F49;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="40" y="312" width="290" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="env" value="&lt;b&gt;EnvironmentFactory&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:14px&quot;&gt;Gymnasium LunarLander-v3&lt;br&gt;Flat terrain  •  left or right target&lt;/span&gt;" style="rounded=1;arcSize=12;spacing=5;fontSize=17;strokeWidth=1.5;strokeColor=#2457A6;fillColor=#E9F1FF;fontColor=#172F49;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="410" y="312" width="290" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="trainer" value="&lt;b&gt;Training controller&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:14px&quot;&gt;training/trainer.py&lt;br&gt;Episodes, validation and recovery&lt;/span&gt;" style="rounded=1;arcSize=12;spacing=5;fontSize=17;strokeWidth=1.5;strokeColor=#2457A6;fillColor=#E9F1FF;fontColor=#172F49;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="780" y="312" width="290" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="agent" value="&lt;b&gt;DQN agent&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:14px&quot;&gt;Online + target networks&lt;br&gt;9 or 10 → 128 → 128 → 4&lt;/span&gt;" style="rounded=1;arcSize=12;spacing=5;fontSize=17;strokeWidth=1.5;strokeColor=#2457A6;fillColor=#E9F1FF;fontColor=#172F49;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="1150" y="312" width="290" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="e16" parent="1" source="logger" target="trainer" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.7;strokeColor=#172F49;fontColor=#172F49;fontStyle=1;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;dashed=0;" value="train">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e17" parent="1" source="config" target="env" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.7;strokeColor=#172F49;fontColor=#172F49;fontStyle=1;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;dashed=0;" value="settings">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e18" parent="1" source="env" target="trainer" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.7;strokeColor=#172F49;fontColor=#172F49;fontStyle=1;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;dashed=0;startArrow=block;startFill=1;" value="step">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e19" parent="1" source="trainer" target="agent" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.7;strokeColor=#172F49;fontColor=#172F49;fontStyle=1;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;dashed=0;startArrow=block;startFill=1;" value="action">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="mode" value="&lt;b&gt;Experiment switches&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:14px&quot;&gt;B   target_relative reward&lt;br&gt;C   relative_x = target_x − x&lt;/span&gt;" style="rounded=1;arcSize=12;spacing=5;fontSize=17;strokeWidth=1.5;strokeColor=#006F67;fillColor=#DFF6F0;fontColor=#172F49;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="40" y="492" width="290" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="wrapper" value="&lt;b&gt;Wrapper stack&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:14px&quot;&gt;Observation → landing → reward&lt;br&gt;→ transition validation&lt;/span&gt;" style="rounded=1;arcSize=12;spacing=5;fontSize=17;strokeWidth=1.5;strokeColor=#006F67;fillColor=#DFF6F0;fontColor=#172F49;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="410" y="492" width="290" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="monitor" value="&lt;b&gt;Training monitor&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:14px&quot;&gt;Rolling rates, warnings, returns&lt;br&gt;CSV + TensorBoard scalars&lt;/span&gt;" style="rounded=1;arcSize=12;spacing=5;fontSize=17;strokeWidth=1.5;strokeColor=#006F67;fillColor=#DFF6F0;fontColor=#172F49;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="780" y="492" width="290" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="replay" value="&lt;b&gt;Replay buffer&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:14px&quot;&gt;100,000 transitions&lt;br&gt;Sample 64 per update&lt;/span&gt;" style="rounded=1;arcSize=12;spacing=5;fontSize=17;strokeWidth=1.5;strokeColor=#006F67;fillColor=#DFF6F0;fontColor=#172F49;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="1150" y="492" width="290" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="e24" parent="1" source="config" target="mode" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.7;strokeColor=#172F49;fontColor=#172F49;fontStyle=1;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;dashed=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e25" parent="1" source="mode" target="wrapper" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.7;strokeColor=#172F49;fontColor=#172F49;fontStyle=1;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;dashed=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e26" parent="1" source="env" target="wrapper" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.7;strokeColor=#172F49;fontColor=#172F49;fontStyle=1;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;dashed=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e27" parent="1" source="trainer" target="monitor" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.7;strokeColor=#172F49;fontColor=#172F49;fontStyle=1;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;dashed=0;" value="metrics">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e28" parent="1" source="agent" target="replay" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.7;strokeColor=#172F49;fontColor=#172F49;fontStyle=1;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;dashed=0;" value="transitions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e29" parent="1" source="replay" target="agent" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.7;strokeColor=#006F67;fontColor=#006F67;fontStyle=1;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=1;entryY=0.5;dashed=1;" value="batch">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1450" y="539" />
+              <mxPoint x="1450" y="359" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="store" value="&lt;b&gt;03    Run artifacts    /    experiments/&amp;lt;run-id&amp;gt;&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:14px&quot;&gt;configs/ + SHA-256    •    manifest.json    •    logs/ + schedules    •    checkpoints/best.pt and latest.pt    •    evaluation/    •    videos/    •    plots/&lt;/span&gt;" style="rounded=1;arcSize=12;spacing=5;fontSize=17;strokeWidth=1.5;strokeColor=#172F49;fillColor=#172F49;fontColor=#FFFFFF;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="40" y="682" width="1400" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="store-mode" parent="1" source="mode" target="store" edge="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=1.5;strokeColor=#006F67;exitX=0.5;exitY=1;entryX=0.10357142857142858;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="store-wrapper" parent="1" source="wrapper" target="store" edge="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=1.5;strokeColor=#006F67;exitX=0.5;exitY=1;entryX=0.3678571428571429;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="store-monitor" parent="1" source="monitor" target="store" edge="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=1.5;strokeColor=#006F67;exitX=0.5;exitY=1;entryX=0.6321428571428571;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="store-replay" parent="1" source="replay" target="store" edge="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=1.5;strokeColor=#006F67;exitX=0.5;exitY=1;entryX=0.8964285714285715;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="eval" value="&lt;b&gt;Evaluate + record&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:14px&quot;&gt;Frozen policy  •  20 official cases&lt;br&gt;Separate demo attempts for clips&lt;/span&gt;" style="rounded=1;arcSize=12;spacing=5;fontSize=17;strokeWidth=1.5;strokeColor=#6440A1;fillColor=#F0EBFD;fontColor=#172F49;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="40" y="897" width="290" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="read-eval" parent="1" source="store" target="eval" edge="1" value="best.pt + schedule" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=1.5;strokeColor=#6440A1;fontColor=#6440A1;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=0.10357142857142858;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="report" value="&lt;b&gt;Report&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:14px&quot;&gt;Verify official results&lt;br&gt;Metrics, heatmap and curves&lt;/span&gt;" style="rounded=1;arcSize=12;spacing=5;fontSize=17;strokeWidth=1.5;strokeColor=#6440A1;fillColor=#F0EBFD;fontColor=#172F49;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="410" y="897" width="290" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="read-report" parent="1" source="store" target="report" edge="1" value="CSV results" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=1.5;strokeColor=#6440A1;fontColor=#6440A1;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=0.3678571428571429;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tb" value="&lt;b&gt;TensorBoard&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:14px&quot;&gt;Compare event files across runs&lt;br&gt;localhost:6006&lt;/span&gt;" style="rounded=1;arcSize=12;spacing=5;fontSize=17;strokeWidth=1.5;strokeColor=#6440A1;fillColor=#F0EBFD;fontColor=#172F49;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="780" y="897" width="290" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="read-tb" parent="1" source="store" target="tb" edge="1" value="all event logs" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=1.5;strokeColor=#6440A1;fontColor=#6440A1;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=0.6321428571428571;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="probe" value="&lt;b&gt;Analyze&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:14px&quot;&gt;Landing distribution + paired probes&lt;br&gt;diagnostics/behavior.json&lt;/span&gt;" style="rounded=1;arcSize=12;spacing=5;fontSize=17;strokeWidth=1.5;strokeColor=#6440A1;fillColor=#F0EBFD;fontColor=#172F49;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="1150" y="897" width="290" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="read-probe" parent="1" source="store" target="probe" edge="1" value="CSV + best.pt" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=1.5;strokeColor=#6440A1;fontColor=#6440A1;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=0.8964285714285715;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="note" value="04    Independent commands    •    Training and evaluation share the environment contract. Diagnostic trials and extra video attempts stay outside official metrics." style="text;strokeColor=none;fillColor=none;align=left;fontSize=15;fontStyle=0;fontColor=#172F49;html=1;whiteSpace=wrap;fontFamily=Helvetica;" parent="1" vertex="1">
+          <mxGeometry x="40" y="1025" width="1390" height="36" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

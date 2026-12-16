@@ -6,7 +6,7 @@ Can a lander follow a randomly assigned target while landing safely? This solo D
 
 **Current status** — The 3,000-episode airborne baseline and its 20-case official evaluation are complete. The run recorded 46 target successes during training and 1/20 in evaluation; most official episodes landed safely but outside the assigned zone. See [code analysis](documents/code_analysis.md) for the evidence, interpretation, and limitations.
 
-See the [configuration guide](doc/env/config-guide.md) for all six YAML files. Run `uv run poe analyze --run-dir experiments/<run-id>` for the [behavior audit](documents/code_analysis.md#behavior-audit).
+See the [configuration guide](documents/project/config-guide.md) for all six YAML files. Run `uv run poe analyze --run-dir experiments/<run-id>` for the [behavior audit](documents/code_analysis.md#behavior-audit).
 
 ## Project structure
 
@@ -18,6 +18,8 @@ See the [configuration guide](doc/env/config-guide.md) for all six YAML files. R
 | [src/dqn_lunar_lander/evaluation/](src/dqn_lunar_lander/evaluation/) | Frozen evaluation, video capture, and demo clip selection |
 | [src/dqn_lunar_lander/reporting/](src/dqn_lunar_lander/reporting/) | Independent metrics verification and report exports |
 | [implementation-plan.md](documents/implementation-plan.md) | Phases, tasks, acceptance criteria, tests, and proposed commits |
+| [System architecture](documents/system_architecture.drawio) | Editable diagram of the modules and data paths |
+| [Overall flowchart](documents/overall_flowchart.drawio) | Editable training, validation, evaluation and reporting workflow |
 | [architecture.md](documents/architecture.md) | System diagrams, wrapper order, data contracts, and experiment outputs |
 | [code_analysis.md](documents/code_analysis.md) | Measured baseline results, performance diagnosis, and complexity refactor |
 | [project/](documents/project/) | Bilingual descriptions of the observation, action, and reward |
@@ -49,11 +51,33 @@ uv sync --locked
 uv run poe check
 ```
 
+## Application entry point
+
+[main.py](main.py) forwards arguments to [src/app.py](src/app.py), which selects a command and runs it from the project root. [logging.py](src/dqn_lunar_lander/config/logging/logging.py) coordinates task execution with separate modules for terminal output (`console.py`), timestamped logs (`file.py`) and episode summaries (`progress.py`). [scripts/run_logged.py](scripts/run_logged.py) delegates developer tasks to the same logger. Training CSV and TensorBoard metrics remain in [training/logs.py](src/dqn_lunar_lander/training/logs.py).
+
+Run `uv run main.py` to list commands. In PyCharm, run `main.py` with the project interpreter and enter a command such as `train --max-episodes 10` in **Script parameters**. Running without arguments displays help and leaves experiments untouched.
+
+```sh
+uv run main.py config
+uv run main.py train --help
+uv run main.py train --max-episodes 10
+uv run main.py analyze --run-dir experiments/<run-id> --pairs 0
+```
+
+The application commands below also work through `main.py` by replacing `uv run poe` with `uv run main.py`. Both routes use project-relative paths and the same task logs. Developer tasks (`lint`, `test`, `smoke`, `check`) remain available through Poe.
+
+Training and evaluation always display live episode progress and save it to the task log.
+
+## TensorBoard
+
+Run `uv run poe tensorboard` or `uv run main.py tensorboard` from the project root. Open [localhost:6006](http://localhost:6006) and select runs in the sidebar. Both commands scan `experiments/` recursively for event files, including `<run-id>/logs/tensorboard/`. CSV-only runs have no TensorBoard curves. Use `--port 6007` if needed. Stop the server with Ctrl+C.
+
 ## Tasks and log files
 
 | Command | Purpose |
 |---|---|
 | `uv run poe --help` | List available tasks |
+| `uv run poe tensorboard` | Compare all experiment runs with TensorBoard events |
 | `uv run poe lint` | Run Ruff, including a maximum McCabe complexity of 8 per function |
 | `uv run poe config` | Validate all six configuration files |
 | `uv run poe environment` | Preflight the wrapped two-zone environment |
@@ -114,7 +138,7 @@ Use a fresh run directory for each snapshot. To compare a candidate configuratio
 
 ## Training instructions
 
-The default settings reproduce the baseline. Use [independent experiment switches](doc/env/config-guide.md#independent-experiment-switches) to change the distance reward (B), add signed horizontal displacement (C), or enable both. For B alone, set `shaping: target_relative` in `configs/reward.yaml` and keep `relative_x: false` in `configs/environment.yaml`. Run `uv run poe config` followed by `uv run poe train`.
+The default settings reproduce the baseline. Use [independent experiment switches](documents/project/config-guide.md#independent-experiment-switches) to change the distance reward (B), add signed horizontal displacement (C), or enable both. For B alone, set `shaping: target_relative` in `configs/reward.yaml` and keep `relative_x: false` in `configs/environment.yaml`. Run `uv run poe config` followed by `uv run poe train`.
 
 Training runs first validate the wrapped environment and save an immutable configuration snapshot, seed map, dependency/hardware manifest, and separate validation/evaluation schedules. Episode CSV, rolling diagnostics, TensorBoard, warnings, and atomic latest/best/numbered checkpoints are stored under the run directory. Resume with `--resume <run-directory>`; configuration mismatches are rejected.
 

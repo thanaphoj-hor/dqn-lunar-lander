@@ -5,6 +5,7 @@ import torch
 
 from dqn_lunar_lander.agent import DQNAgent, ReplayBuffer
 from dqn_lunar_lander.config import ConfigManager
+from dqn_lunar_lander.config.logging import configure_progress
 from dqn_lunar_lander.env import EnvironmentFactory, RunMode
 
 from .run_directory import RunDirectory
@@ -121,6 +122,7 @@ def main() -> None:
         default="cuda" if torch.cuda.is_available() else "cpu",
     )
     arguments = parser.parse_args()
+    configure_progress()
     run_training(
         config_directory=arguments.config_dir,
         output_directory=arguments.output_dir,
