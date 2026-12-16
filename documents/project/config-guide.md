@@ -21,35 +21,35 @@ For an existing experiment, use its saved settings even if the source YAML files
 
 ## environment.yaml
 
-| Key | Baseline | Purpose |
-|---|---|---|
-| `env_id` | LunarLander-v3 | Fixed Gymnasium environment in discrete mode. |
-| `start_mode` | air | The factory currently supports airborne starts only. Setting ground cannot enable takeoff yet. |
-| `terrain` | flat | Fixed flat surface for both pads and the space between them. |
-| `action_count` | 4 | Fixed number of actions, matching the four Q outputs. |
-| `relative_x` | false | Enable C to append target_x − x and expand the network input automatically. |
-| `features` | x, y, vx, vy, angle, angular_velocity, left_contact, right_contact, target_x | Baseline observation order. Index 8 holds the assigned center in the same coordinates as x. |
-| `left_center` | -0.30 | Center of the left pad in normalized x coordinates. |
-| `right_center` | 0.30 | Center of the right pad in normalized x coordinates. |
-| `zone_width` | 0.30 | Full width of each pad. Inclusive intervals are [-0.45, -0.15] and [0.15, 0.45]. |
-| `left_probability` | 0.5 | Fixed probability of a left assignment during random sampling. Official trials use quotas. |
-| `max_tilt_degrees` | 10 | Maximum absolute tilt for a safe landing, converted to radians. |
-| `max_abs_velocity` | 0.10 | Separate absolute limit for vx, vy and angular velocity in observation units. Both legs must also touch and the body must sleep. |
-| `terrain_check_seeds` | 100 | Planned seed count for terrain checks. The current environment does not read this value at runtime. |
-| `takeoff_height_gain` | 0.10 | Reserved for ground starts. Intended minimum rise above starting height. |
-| `takeoff_consecutive_steps` | 5 | Reserved for ground starts. Intended duration above the takeoff threshold. |
+| Key | Baseline | Allowed values / range | Purpose |
+|---|---|---|---|
+| `env_id` | LunarLander-v3 | `LunarLander-v3` only. | Fixed Gymnasium environment in discrete mode. |
+| `start_mode` | air | `air` or `ground`; only `air` currently runs. | The factory currently supports airborne starts only. Setting ground cannot enable takeoff yet. |
+| `terrain` | flat | `flat` only. | Fixed flat surface for both pads and the space between them. |
+| `action_count` | 4 | `4` only. | Fixed number of actions, matching the four Q outputs. |
+| `relative_x` | false | `true` or `false`. | Enable C to append target_x − x and expand the network input automatically. |
+| `features` | x, y, vx, vy, angle, angular_velocity, left_contact, right_contact, target_x | Must match that exact order; append `relative_x` only when `relative_x: true`. | Baseline observation order. Index 8 holds the assigned center in the same coordinates as x. |
+| `left_center` | -0.30 | `-1 < value < 0`; must satisfy the zone geometry constraints below. | Center of the left pad in normalized x coordinates. |
+| `right_center` | 0.30 | `0 < value < 1`; must satisfy the zone geometry constraints below. | Center of the right pad in normalized x coordinates. |
+| `zone_width` | 0.30 | Positive number satisfying `-1 < left_center - width/2 < left_center + width/2 < 0 < right_center - width/2 < right_center + width/2 < 1`. | Full width of each pad. Inclusive intervals are [-0.45, -0.15] and [0.15, 0.45]. |
+| `left_probability` | 0.5 | `0.5` only (fixed by the schema). | Probability of a left assignment during random sampling. Official trials use quotas. |
+| `max_tilt_degrees` | 10 | `0 < value < 90`. | Maximum absolute tilt for a safe landing, converted to radians. |
+| `max_abs_velocity` | 0.10 | Any positive number. | Separate absolute limit for vx, vy and angular velocity in observation units. Both legs must also touch and the body must sleep. |
+| `terrain_check_seeds` | 100 | Positive integer (`>= 1`). | Planned seed count for terrain checks. The current environment does not read this value at runtime. |
+| `takeoff_height_gain` | 0.10 | Any positive number. | Reserved for ground starts. Intended minimum rise above starting height. |
+| `takeoff_consecutive_steps` | 5 | Positive integer (`>= 1`). | Reserved for ground starts. Intended duration above the takeoff threshold. |
 
 ## reward.yaml
 
-| Key | Baseline | Purpose |
-|---|---|---|
-| `shaping` | original | Use original for midpoint distance or target_relative for B. |
-| `success_bonus` | 200.0 | Positive amount added once for a safe landing inside the assigned pad. |
-| `wrong_zone_adjustment` | -100.0 | Negative amount added once for a non-crash landing outside the assigned pad, including unsafe landings. |
-| `precision_enabled` | false | Enable the additional landing adjustment. The train flag `--precision` enables this for the new snapshot. |
-| `center_tolerance` | 0.05 | Allowed horizontal distance from the assigned center at first contact and at rest, inclusive. Cannot exceed half the zone width when enabled. |
-| `precision_bonus` | 50.0 | Extra reward for a safe centered landing with both legs touching on the first contact step. |
-| `precision_penalty` | -50.0 | Adjustment for an in-zone landing that misses any precision condition. |
+| Key | Baseline | Allowed values / range | Purpose |
+|---|---|---|---|
+| `shaping` | original | `original` or `target_relative`. | Use original for midpoint distance or target_relative for B. |
+| `success_bonus` | 200.0 | Any positive number. | Amount added once for a safe landing inside the assigned pad. |
+| `wrong_zone_adjustment` | -100.0 | Any negative number. | Amount added once for a non-crash landing outside the assigned pad, including unsafe landings. |
+| `precision_enabled` | false | `true` or `false`. | Enable the additional landing adjustment. The train flag `--precision` enables this for the new snapshot. |
+| `center_tolerance` | 0.05 | Any positive number; when precision is enabled, must be `<= zone_width / 2`. | Allowed horizontal distance from the assigned center at first contact and at rest, inclusive. |
+| `precision_bonus` | 50.0 | Any positive number. | Extra reward for a centered landing meeting all precision conditions. |
+| `precision_penalty` | -50.0 | Any negative number. | Adjustment for an in-zone landing that misses any precision condition. |
 
 The first step with either leg in contact determines simultaneity. Bouncing cannot retry the check. Precision applies once at rest. The landing adjustment already includes it. Do not add the TensorBoard component again. Official target success still measures a safe landing anywhere inside the assigned zone.
 
@@ -58,72 +58,72 @@ With precision disabled, crashes, exits, airborne timeouts and unsafe landings i
 
 ## dqn.yaml
 
-| Key | Baseline | Purpose |
-|---|---|---|
-| `algorithm` | dqn | Fixed standard DQN update using the target network for next-state values. |
-| `input_dim` | 9 | Base input size. C resolves this to 10. |
-| `hidden_layers` | [128, 128] | Number of neurons in each successive hidden layer. |
-| `output_dim` | 4 | One Q estimate for each discrete action. |
-| `activation` | relu | Fixed hidden-layer activation. |
-| `optimizer` | adam | Fixed optimizer for the online network. |
-| `loss` | smooth_l1 | Fixed loss comparing predicted Q with the training target. |
-| `loss_beta` | 1.0 | Absolute error where Smooth L1 changes from quadratic to linear. |
-| `learning_rate` | 0.0005 | Adam step size. |
-| `gamma` | 0.99 | Discount applied to the next-state value per step. |
-| `replay_capacity` | 100000 | Maximum transitions retained for replay. |
-| `batch_size` | 64 | Transitions sampled per optimizer update. |
-| `warmup_steps` | 5000 | Initial environment steps for filling replay before learning and exploration decay. |
-| `update_every_steps` | 4 | Environment steps between learning attempts. |
-| `target_copy_every_updates` | 500 | Optimizer updates between copies of online weights to the target network. |
-| `max_grad_norm` | 10.0 | Gradient norm limit before the optimizer step. |
+| Key | Baseline | Allowed values / range | Purpose |
+|---|---|---|---|
+| `algorithm` | dqn | `dqn` only. | Fixed standard DQN update using the target network for next-state values. |
+| `input_dim` | 9 | Positive integer; must equal observation feature count (9, or 10 with C). Automatically resolved by validation. | Base input size. C resolves this to 10. |
+| `hidden_layers` | [128, 128] | Exactly two positive integers. | Number of neurons in each successive hidden layer. |
+| `output_dim` | 4 | Positive integer; must equal `environment.action_count` (currently fixed at 4). | One Q estimate for each discrete action. |
+| `activation` | relu | `relu` only. | Fixed hidden-layer activation. |
+| `optimizer` | adam | `adam` only. | Fixed optimizer for the online network. |
+| `loss` | smooth_l1 | `smooth_l1` only. | Fixed loss comparing predicted Q with the training target. |
+| `loss_beta` | 1.0 | Any positive number. | Absolute error where Smooth L1 changes from quadratic to linear. |
+| `learning_rate` | 0.0005 | Any positive number. | Adam step size. |
+| `gamma` | 0.99 | `0 <= value <= 1`. | Discount applied to the next-state value per step. |
+| `replay_capacity` | 100000 | Positive integer; must be `>= warmup_steps`. | Maximum transitions retained for replay. |
+| `batch_size` | 64 | Positive integer; must be `<= warmup_steps`. | Transitions sampled per optimizer update. |
+| `warmup_steps` | 5000 | Positive integer; must be between `batch_size` and `replay_capacity`, inclusive. | Initial environment steps for filling replay before learning and exploration decay. |
+| `update_every_steps` | 4 | Positive integer (`>= 1`). | Environment steps between learning attempts. |
+| `target_copy_every_updates` | 500 | Positive integer (`>= 1`). | Optimizer updates between copies of online weights to the target network. |
+| `max_grad_norm` | 10.0 | Any positive number. | Gradient norm limit before the optimizer step. |
 
 ## training.yaml
 
-| Key | Baseline | Purpose |
-|---|---|---|
-| `master_seed` | 42 | Derives separate random streams for model initialization, exploration, replay and episode schedules. |
-| `max_episodes` | 3000 | Episode budget. Training may finish earlier under the time limit. |
-| `max_minutes` | 90 | Time budget including validation and elapsed time before resume. |
-| `epsilon_schedule` | linear | Fixed linear interpolation of random-action probability after warm-up. |
-| `epsilon_start` | 1.0 | Initial probability of a random training action. |
-| `epsilon_end` | 0.05 | Random-action probability after decay. |
-| `epsilon_decay_steps` | 100000 | Number of training steps from initial to final epsilon after warm-up. |
-| `validation_episodes` | 20 | Trials per checkpoint comparison on a separate validation schedule. |
-| `validate_every_episodes` | 50 | Training episodes between validation checks. |
-| `patience_checks` | 10 | Consecutive checks without sufficient improvement allowed after decay when early stopping is enabled. |
-| `early_stopping_enabled` | false | Enables stopping on exhausted patience. Validation and best-checkpoint selection still run when disabled. |
-| `min_improvement_successes` | 1 | Minimum increase in validation success count to qualify as improvement. |
-| `checkpoint_every_episodes` | 50 | Interval for saving the latest resumable checkpoint. |
-| `benchmark_episodes` | 100 | Episode count that triggers the runtime benchmark report. |
-| `rolling_window` | 100 | Recent episodes used for rolling performance metrics. |
-| `warnings.window_episodes` | 100 | Episodes per diagnostic warning window. |
-| `warnings.safe_target_gap_pp` | 30 | Warning threshold for safe rate minus target rate in percentage points. |
-| `warnings.side_gap_pp` | 25 | Warning threshold for the absolute difference between left and right success rates in percentage points. |
-| `warnings.consecutive_windows` | 3 | Consecutive qualifying windows required to issue a warning. |
-| `warnings.min_assignments_per_side` | 20 | Minimum sample size on each side before comparing sides. |
+| Key | Baseline | Allowed values / range | Purpose |
+|---|---|---|---|
+| `master_seed` | 42 | Non-negative integer (`>= 0`). | Derives separate random streams for model initialization, exploration, replay and episode schedules. |
+| `max_episodes` | 3000 | Positive integer (`>= 1`). | Episode budget. Training may finish earlier under the time limit. |
+| `max_minutes` | 90 | Positive integer (`>= 1`). | Time budget including validation and elapsed time before resume. |
+| `epsilon_schedule` | linear | `linear` only. | Fixed linear interpolation of random-action probability after warm-up. |
+| `epsilon_start` | 1.0 | `0 <= value <= 1`; must be `>= epsilon_end`. | Initial probability of a random training action. |
+| `epsilon_end` | 0.05 | `0 <= value <= 1`; must be `<= epsilon_start`. | Random-action probability after decay. |
+| `epsilon_decay_steps` | 100000 | Positive integer (`>= 1`). | Number of training steps from initial to final epsilon after warm-up. |
+| `validation_episodes` | 20 | Positive even integer; must be at least `min_improvement_successes`. | Trials per checkpoint comparison on a separate validation schedule. |
+| `validate_every_episodes` | 50 | Positive integer; must be `<= max_episodes`. | Training episodes between validation checks. |
+| `patience_checks` | 10 | Positive integer (`>= 1`). | Consecutive checks without sufficient improvement allowed after decay when early stopping is enabled. |
+| `early_stopping_enabled` | false | `true` or `false`. | Enables stopping on exhausted patience. Validation and best-checkpoint selection still run when disabled. |
+| `min_improvement_successes` | 1 | Positive integer; must be `<= validation_episodes`. | Minimum increase in validation success count to qualify as improvement. |
+| `checkpoint_every_episodes` | 50 | Positive integer (`>= 1`). | Interval for saving the latest resumable checkpoint. |
+| `benchmark_episodes` | 100 | Positive integer (`>= 1`). | Episode count that triggers the runtime benchmark report. |
+| `rolling_window` | 100 | Positive integer (`>= 1`). | Recent episodes used for rolling performance metrics. |
+| `warnings.window_episodes` | 100 | Positive integer; at least twice `min_assignments_per_side`. | Episodes per diagnostic warning window. |
+| `warnings.safe_target_gap_pp` | 30 | Integer from 1 to 100. | Warning threshold for safe rate minus target rate in percentage points. |
+| `warnings.side_gap_pp` | 25 | Integer from 1 to 100. | Warning threshold for the absolute difference between left and right success rates in percentage points. |
+| `warnings.consecutive_windows` | 3 | Positive integer (`>= 1`). | Consecutive qualifying windows required to issue a warning. |
+| `warnings.min_assignments_per_side` | 20 | Positive integer; twice this value must be `<= window_episodes`. | Minimum sample size on each side before comparing sides. |
 
 ## evaluation.yaml
 
-| Key | Baseline | Purpose |
-|---|---|---|
-| `episodes` | 20 | Fixed official evaluation size. Diagnostic trials are excluded. |
-| `left_episodes` | 10 | Required left assignments. |
-| `right_episodes` | 10 | Required right assignments. |
-| `epsilon` | 0.0 | Greedy actions only during official evaluation. |
-| `schedule_file` | evaluation_schedule.csv | Fixed filename under the run's logs directory for assignments and reset seeds. |
+| Key | Baseline | Allowed values / range | Purpose |
+|---|---|---|---|
+| `episodes` | 20 | `20` only. | Fixed official evaluation size. Diagnostic trials are excluded. |
+| `left_episodes` | 10 | `10` only. | Required left assignments. |
+| `right_episodes` | 10 | `10` only. | Required right assignments. |
+| `epsilon` | 0.0 | `0` only. | Greedy actions only during official evaluation. |
+| `schedule_file` | evaluation_schedule.csv | `evaluation_schedule.csv` only. | Fixed filename under the run's logs directory for assignments and reset seeds. |
 
 ## video.yaml
 
-| Key | Baseline | Purpose |
-|---|---|---|
-| `codec` | h264 | Fixed video encoding format. |
-| `container` | mp4 | Fixed output file container. |
-| `width` | 1280 | Presentation width in pixels. |
-| `height` | 720 | Presentation height in pixels. |
-| `fps` | native | Uses the environment render frame rate. |
-| `preserve_aspect_ratio` | true | Requires undistorted frames. |
-| `overlay` | presentation | Fixed presentation annotations including target and outcome. |
-| `required_clips` | 5 | Total successful clips to select. The fifth can come from either side. |
-| `min_left` | 2 | Minimum successful left clips. |
-| `min_right` | 2 | Minimum successful right clips. |
-| `max_extra_attempts` | 25 | Additional demonstration attempts allowed to fill missing clips. These do not change official metrics. |
+| Key | Baseline | Allowed values / range | Purpose |
+|---|---|---|---|
+| `codec` | h264 | `h264` only. | Fixed video encoding format. |
+| `container` | mp4 | `mp4` only. | Fixed output file container. |
+| `width` | 1280 | `1280` only. | Presentation width in pixels. |
+| `height` | 720 | `720` only. | Presentation height in pixels. |
+| `fps` | native | `native` only. | Uses the environment render frame rate. |
+| `preserve_aspect_ratio` | true | `true` only. | Requires undistorted frames. |
+| `overlay` | presentation | `presentation` only. | Fixed presentation annotations including target and outcome. |
+| `required_clips` | 5 | `5` only. | Total successful clips to select. The fifth can come from either side. |
+| `min_left` | 2 | `2` only. | Minimum successful left clips. |
+| `min_right` | 2 | `2` only. | Minimum successful right clips. |
+| `max_extra_attempts` | 25 | Positive integer (`>= 1`). | Additional demonstration attempts allowed to fill missing clips. These do not change official metrics. |

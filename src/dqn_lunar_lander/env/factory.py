@@ -12,11 +12,11 @@ from .contracts import (
     StartMode,
     TargetSide,
 )
-from .landing import LandingEvaluator
 from .observation import TargetObservationWrapper
+from .reward import LandingEvaluator, LandingRewardWrapper
 from .terrain import TerrainBuilder, TerrainGeometry
 from .validation import ValidationWrapper
-from .wrappers import LandingRewardWrapper, LandingWrapper
+from .wrappers import LandingWrapper
 
 _SCHEDULED_MODES = {RunMode.VALIDATION, RunMode.EVALUATION, RunMode.DEMO}
 _SEED_UPPER_BOUND = 2**32

@@ -10,11 +10,12 @@ from .contracts import (
     TargetSide,
 )
 from .factory import EnvironmentFactory
-from .landing import LandingEvaluator, LandingFacts
+from .landing import LandingFacts
 from .observation import TargetObservationWrapper
+from .reward import LandingEvaluator, LandingRewardWrapper
 from .terrain import TerrainBuilder, TerrainGeometry, TerrainValidationError
 from .validation import EnvironmentValidationError, ValidationWrapper
-from .wrappers import LandingRewardWrapper, LandingWrapper
+from .wrappers import LandingWrapper
 
 __all__ = [
     "EnvironmentFactory",
