@@ -211,6 +211,7 @@ class Trainer:
         return self.elapsed_before_resume + active
 
     def _train_episode(self) -> tuple[EpisodeRecord, float]:
+        flight_totals = {}
         observation, info = self.training_environment.reset()
         context = info["episode_context"]
         base_return = shaping_return = 0.0
@@ -249,6 +250,9 @@ class Trainer:
                 else:
                     self._episode_updates.append(metrics)
                     self._recent_updates.append(metrics)
+            flight = info.get("extra_b", {})
+            for key, value in flight.get("components", {}).items():
+                flight_totals[key] = flight_totals.get(key, 0.0) + value
             base_return += info["base_reward"]
             shaping_return += info.get("shaping_correction", 0.0)
             total_return += reward
@@ -267,6 +271,8 @@ class Trainer:
             steps=steps,
             final_x=float(observation[0]),
         )
+        if flight_totals:
+            self.logs.flight(self.completed_episodes + 1, record, flight, flight_totals)
         self.history.save("training", self.completed_episodes + 1, context, total_return, decision, actions)
         return record, epsilon
 

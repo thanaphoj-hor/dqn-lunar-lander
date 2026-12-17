@@ -1,6 +1,6 @@
 import gymnasium as gym
 
-from .contracts import EpisodeStatus, LandingDecision
+from .contracts import EpisodeOutcome, EpisodeStatus, LandingDecision
 from .landing import LandingFacts, Touchdown
 from .reward.reward import LandingEvaluator
 
@@ -29,7 +29,25 @@ class LandingWrapper(gym.Wrapper):
         context = self.get_wrapper_attr("current_context")
         left = bool(base_env.legs[0].ground_contact)
         right = bool(base_env.legs[1].ground_contact)
-        if self._touchdown is None and (left or right):
+        flight = info.get("extra_b", {})
+        if flight.get("altitude_limit"):
+            self.current_decision = LandingDecision(
+                status=EpisodeStatus.FAILURE,
+                reason="altitude_limit",
+                outcome=EpisodeOutcome.OTHER_FAILURE,
+            )
+            return (
+                observation,
+                reward,
+                terminated,
+                truncated,
+                {**info, "landing_decision": self.current_decision},
+            )
+        if (
+            self._touchdown is None
+            and (left or right)
+            and flight.get("phase") != "takeoff"
+        ):
             self._touchdown = Touchdown(float(observation[0]), left and right)
         facts = LandingFacts(
             x=float(observation[0]),

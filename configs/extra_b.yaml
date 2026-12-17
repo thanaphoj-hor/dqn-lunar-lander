@@ -1,6 +1,7 @@
 # Each setting's comment explains its purpose, then gives the checked-in baseline default.
 
 # Mode and spawn
+reward_version: phase_c_v1  # Missing in historical snapshots selects legacy behavior.
 enabled: false  # Enables the ground-start, takeoff tracking, and Extra B rewards. Default: false.
 start_x: 0.0  # Horizontal spawn location on the ground in normalized coordinates. Default: 0.0.
 include_takeoff_progress: true  # Adds normalized launch progress to the policy observation when Extra B is active. Default: true.
@@ -13,10 +14,12 @@ takeoff_bonus: 10.0  # One-time reward given when the takeoff condition is first
 stationary_penalty_per_step: -1.0  # Penalty per step while grounded, nearly motionless, and not launched. Default config: -1.0; schema fallback if omitted: -0.1.
 
 # Center-height rewards
-center_height_ratio: 0.75  # Height target as a fraction of the ground-to-map-top distance, checked near map center. Default: 0.75.
-center_height_bonus: 50.0  # One-time reward for reaching the center-height target. Default: 50.0.
-height_progress_reward_scale: 200.0  # Reward scale for each new episode-high normalized height reached in the center area. Default: 200.0.
+center_height_ratio: 0.60  # Height target as a fraction of the ground-to-map-top distance, checked near map center. Default: 0.60.
+center_height_bonus: 25.0  # One-time reward for reaching the center-height target. Default: 25.0.
+ascent_budget: 50.0  # Maximum cumulative progress credit per episode.
 
 # High-altitude limit
 max_altitude_ratio: 0.8  # Fraction of ground-to-map-top height above which the high-altitude penalty starts. Default: 0.8.
-high_altitude_penalty_per_step: -1.0  # Reward adjustment on each airborne step above max_altitude_ratio. Default: -1.0.
+high_altitude_penalty_per_step: -1.0  # Reward adjustment on each nonterminal step above max_altitude_ratio. Default: -1.0.
+hard_altitude_ratio: 1.0  # End the episode at or above this map height.
+ceiling_reward: -100.0  # Net reward on the altitude-limit transition.

@@ -8,6 +8,7 @@ from dqn_lunar_lander.config.schemas.environment import EnvironmentConfig
 from dqn_lunar_lander.config.schemas.extra_b import ExtraBConfig
 from dqn_lunar_lander.env.terrain.geometry import observation_x_to_world
 
+from .flight import Flight, sync_leg_contacts
 from .observation import ground_observation
 
 
@@ -60,9 +61,7 @@ class TakeoffState:
             self.qualifying_steps += 1
         else:
             self.qualifying_steps = 0
-        self.airborne = (
-            self.qualifying_steps >= self.config.takeoff_consecutive_steps
-        )
+        self.airborne = self.qualifying_steps >= self.config.takeoff_consecutive_steps
         return self.airborne and not was_airborne
 
     def observe_center_height(
@@ -127,32 +126,28 @@ class GroundTakeoffWrapper(gym.Wrapper):
             height_progress=0.0,
             high_altitude=False,
         )
+        if self._config.phased:
+            ratio = map_height_ratio(
+                float(base_env.lander.position.y), self.env.terrain_geometry.flat_height
+            )
+            self.flight = Flight(self._config, ratio)
+            info["extra_b"].update(
+                phase="takeoff", height_ratio=ratio, peak_ratio=ratio
+            )
         return observation, info
 
     def step(self, action):
+        had_potential = self.unwrapped.prev_shaping is not None
         observation, reward, terminated, truncated, info = self.env.step(action)
         info = dict(info)
         base_env = self.unwrapped
+        if self._config.phased:
+            reward = sync_leg_contacts(
+                base_env, observation, reward, terminated, had_potential
+            )
         fatal = bool(base_env.game_over) or self._exited(observation)
-        sleep_terminated = (
-            not self.airborne
-            and not fatal
-            and not base_env.lander.awake
-            and terminated
-        )
-
-        takeoff_confirmed = False
-        if not self.airborne:
-            takeoff_confirmed = self.state.observe(observation)
-            if not self.airborne and not fatal:
-                if not base_env.lander.awake:
-                    base_env.lander.awake = True
-                if sleep_terminated:
-                    terminated = False
-
-        height_progress = self.state.observe_height_progress(
-            observation,
-            center_x_tolerance=self._center_x_tolerance,
+        sleep_terminated, takeoff_confirmed, terminated = self._check_launch(
+            observation, fatal, terminated
         )
         height_ratio = map_height_ratio(
             float(base_env.lander.position.y),
@@ -171,21 +166,62 @@ class GroundTakeoffWrapper(gym.Wrapper):
             )
             <= self._stationary_velocity_threshold
         )
+        if self._config.phased:
+            flight = self.flight.advance(
+                height_ratio,
+                launched=self.airborne,
+                contact=bool(observation[6] or observation[7]),
+                centered=abs(float(observation[0])) <= self._center_x_tolerance,
+                fatal=fatal,
+                truncated=truncated,
+            )
+            if flight["altitude_limit"]:
+                terminated, truncated = True, False
+            if terminated or truncated:
+                takeoff_confirmed = False
+        else:
+            flight = self._legacy_height(observation, height_ratio)
+        info["extra_b"] = self._state_info(
+            sleep_terminated=sleep_terminated,
+            takeoff_confirmed=takeoff_confirmed,
+            stationary_on_ground=stationary_on_ground,
+            **flight,
+        )
+        return observation, reward, terminated, truncated, info
+
+    def _check_launch(self, observation, fatal, terminated):
+        base_env = self.unwrapped
+        sleep_terminated = (
+            not self.airborne and not fatal and not base_env.lander.awake and terminated
+        )
+
+        takeoff_confirmed = False
+        if not self.airborne:
+            takeoff_confirmed = self.state.observe(observation)
+            if not self.airborne and not fatal:
+                if not base_env.lander.awake:
+                    base_env.lander.awake = True
+                if sleep_terminated:
+                    terminated = False
+
+        return sleep_terminated, takeoff_confirmed, terminated
+
+    def _legacy_height(self, observation, height_ratio):
+        height_progress = self.state.observe_height_progress(
+            observation,
+            center_x_tolerance=self._center_x_tolerance,
+        )
         center_height_confirmed = self.state.observe_center_height(
             x=float(observation[0]),
             height_ratio=height_ratio,
             center_x_tolerance=self._center_x_tolerance,
         )
         high_altitude = self.state.is_high_altitude(height_ratio)
-        info["extra_b"] = self._state_info(
-            sleep_terminated=sleep_terminated,
-            takeoff_confirmed=takeoff_confirmed,
-            stationary_on_ground=stationary_on_ground,
-            center_height_confirmed=center_height_confirmed,
-            height_progress=height_progress,
-            high_altitude=high_altitude,
-        )
-        return observation, reward, terminated, truncated, info
+        return {
+            "center_height_confirmed": center_height_confirmed,
+            "height_progress": height_progress,
+            "high_altitude": high_altitude,
+        }
 
     def _place_on_ground(self, base_env) -> None:
         geometry = self.env.terrain_geometry
@@ -193,7 +229,11 @@ class GroundTakeoffWrapper(gym.Wrapper):
             self._config.start_x,
             geometry.world_width,
         )
-        if not geometry.flat_world_bounds[0] <= world_x <= geometry.flat_world_bounds[1]:
+        if (
+            not geometry.flat_world_bounds[0]
+            <= world_x
+            <= geometry.flat_world_bounds[1]
+        ):
             raise ValueError("extra_b.start_x must lie on the validated flat terrain")
 
         lander = base_env.lander
@@ -235,8 +275,10 @@ class GroundTakeoffWrapper(gym.Wrapper):
         center_height_confirmed: bool,
         height_progress: float,
         high_altitude: bool,
+        **flight,
     ) -> dict:
         return {
+            **flight,
             "airborne": self.airborne,
             "takeoff_progress": self.progress,
             "sleep_terminated": sleep_terminated,

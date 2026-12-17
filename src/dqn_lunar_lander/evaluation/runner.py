@@ -270,13 +270,16 @@ class EvaluationRunner:
             prefix=".results.",
             delete=False,
         ) as temporary:
-            writer = csv.DictWriter(temporary, fieldnames=_RESULT_FIELDS)
+            phased = self.config.extra_b.enabled and self.config.extra_b.phased
+            fields = (*_RESULT_FIELDS, "reason") if phased else _RESULT_FIELDS
+            writer = csv.DictWriter(temporary, fieldnames=fields)
             writer.writeheader()
             for record in records:
                 writer.writerow(
                     {
                         "run_id": self.run_directory.run_id,
                         **record.as_row(),
+                        **({"reason": record.decision.reason} if phased else {}),
                         "checkpoint": checkpoint_reference,
                         "checkpoint_sha256": checkpoint_hash,
                     }

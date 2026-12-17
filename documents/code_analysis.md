@@ -1,4 +1,73 @@
-# Baseline code and performance analysis
+# Code review and performance analysis
+
+## Review of c2ab3f1 · 17 December 2026
+
+Scope covers the eight commits after `786e997` on `feat/baseline-implementation`. The branch matched its upstream after a fast-forward-only pull. The review used saved experiment snapshots and action histories on the development machine. These files are ignored by Git. No weights, configuration, tests or official results were changed.
+
+**Decision:** Fix Extra B altitude rewards and leg contacts before spending another training budget on ground starts. The completed run `a-ddqn-precision-extra-b-04` had **zero safe landings in 1,500 training episodes** and a best validation score of **0/20**. Its final 100 training episodes averaged **+13,930.49** return and 1,452.96 steps. Return alone rewards a behavior that fails the task.
+
+### P0 · The ground-start reward keeps paying for ascent above the goal
+
+[Height progress](../src/dqn_lunar_lander/env/extra_b/takeoff.py#L44) pays for new maximum observation height within the center corridor, including after takeoff. [Reward composition](../src/dqn_lunar_lander/env/extra_b/reward.py#L24) multiplies that progress by 200. The [altitude charge](../configs/extra_b.yaml#L22) is only one point per high-altitude step. There is no cap at the center-height milestone. The progress value uses normalized observation y, while the milestone uses a separate map-height ratio. They have different origins and scales.
+
+Replayed the final three recorded action sequences from run 04 in the wrapped test environment. All ended at the 1,500-step time limit. Values are rounded. The ascent column is only one component of shaping.
+
+| Training EP | Peak observation y | Base return | Ascent reward | High-altitude charges | Total return |
+|---:|---:|---:|---:|---:|---:|
+| 1498 | 230.40 | −23,887.20 | +40,999.51 | 1,422 | +15,747.31 |
+| 1499 | 173.39 | −18,365.94 | +20,075.61 | 0 | +1,706.67 |
+| 1500 | 184.25 | −19,495.86 | +36,853.19 | 1,428 | +15,986.33 |
+
+Bound cumulative ascent credit using one coordinate system. Stop granting it once the milestone is reached, including on an overshooting step. Keep descent, fuel and landing incentives intact. Verify that a scripted indefinite climb earns less than a valid takeoff and landing, and that repeated ascents never replenish credit. Record progress, altitude penalties and actual takeoff counts separately.
+
+### P1 · A synthetic ground contact can persist in flight
+
+[Ground placement](../src/dqn_lunar_lander/env/extra_b/takeoff.py#L219) sets both leg flags to true. A leg that never establishes a real contact may never receive a corresponding end-contact event. [Takeoff confirmation](../src/dqn_lunar_lander/env/extra_b/takeoff.py#L55) requires both flags to clear, and the high-altitude penalty depends on that confirmation.
+
+In run 04 EP 1499, the final right leg was at world y = 1160.07 with **zero touching contacts**. Its flag was still true, observation contacts were [0, 1] and the airborne flag was false. The stale signal is reproduced. The exact contact event sequence responsible is still unverified.
+
+Synchronize each flag with physical terrain contacts after ground placement and during the initial transition. Check the observation and takeoff tracker against Box2D on both immediate thrust and idle starts. Verify that high-altitude protection cannot be bypassed by a stale flag.
+
+### P1 · Precision scores the launch instead of the return touchdown
+
+[LandingWrapper](../src/dqn_lunar_lander/env/wrappers.py#L32) locks the first contact of the episode. [Precision scoring](../src/dqn_lunar_lander/env/reward/precision.py#L19) uses that x and simultaneity even for ground starts. In run `a-ddqn-precision-extra-b-01`, all four target successes (EP 363, 364, 365, 451) latched the start at step 1 near x = 0. First post-takeoff contacts occurred at steps 161, 284, 69 and 930 respectively. All received −50. Their actual touchdown positions also missed the precision band, so this does **not** prove four lost bonuses. The incorrect stored event prevents a qualifying return from earning its bonus under the same launch conditions.
+
+Arm the first-contact tracker after confirmed takeoff for Extra B. Preserve the airborne baseline and retain the first post-takeoff contact across bounces. Check a simultaneous centered return, an asymmetric return and a bounce.
+
+### P1 · Resume can double-count episodes after an interruption
+
+[Training logs](../src/dqn_lunar_lander/training/logs.py#L47) read cumulative return from every CSV row. [Resume](../src/dqn_lunar_lander/training/trainer.py#L170) restores the older checkpoint counters without reconciling later log entries. CSV appends and the SQLite history's unique training episode key can then disagree.
+
+| Extra B run suffix | CSV last episode | latest.pt | Uncheckpointed rows |
+|---|---:|---:|---:|
+| DDQN 01 | 1,079 | 1,050 | 29 |
+| DDQN 02 | 1,189 | 1,150 | 39 |
+| DDQN 03 | 1,376 | 1,350 | 26 |
+| DQN 01 | 108 | 100 | 8 |
+| DQN 02 | 2,282 | 2,250 | 32 |
+
+No duplicate episode numbers were present at review time. Before resuming, detect mismatches and preserve the original data. Reconcile a working copy of CSV, SQLite and TensorBoard to one checkpoint boundary before appending. Check for one row per episode and agreement between cumulative reward and the retained CSV sum.
+
+### P2 · Paired diagnostics conflate optional features
+
+[Behavior probe](../src/dqn_lunar_lander/behavior.py#L87) assumes the tenth input is relative displacement. For a 10-input ground start, the probe changed takeoff progress from 0 to −0.3 and +0.3. With 11 inputs, the right-target copy retained the left displacement of −0.3 at x = 0. Only the counterfactual Q and action comparisons are affected. The rollout selects actions from the original observation.
+
+Use [feature_names](../src/dqn_lunar_lander/config/validator.py#L57) to find relative_x when present. Preserve takeoff progress and all physical features. Verify all combinations of relative displacement and progress before interpreting action-flip rates.
+
+### P2 · Default training budget and test disagree
+
+[training.yaml](../configs/training.yaml#L5) sets 1,500 episodes, while its comment and [the approved-settings assertion](../tests/unit/test_config.py#L52) say 3,000. [The CLI cap](../src/dqn_lunar_lander/training/trainer.py#L58) takes the smaller value, so passing 3,000 on the command line cannot raise the YAML ceiling. The current [DQN settings](../configs/dqn.yaml#L4) also select Double DQN. Use an explicit snapshot when reproducing historical standard-DQN runs.
+
+### Verification and scope
+
+- The locked offline Poe check passed lint, configuration and environment preflight. Pytest returned **133 passed, 1 failed**, with three upstream warnings. The only observed failure was the episode-budget assertion. The same test stops at its first failure. Smoke passed separately.
+- Double DQN [selects with the online network and evaluates with the target network](../src/dqn_lunar_lander/agent/double_dqn.py). The observed ascent failure does not establish that Double DQN is worse than DQN.
+- [The standalone script](../lunar_source_code.py#L696) is a separate airborne training path. It evaluates the final network with its own schedule. The package selects a validation checkpoint. Keep results from these paths separate.
+- Reproduction used read-only queries of each run's logs/flights.sqlite3, ordered actions, the stored reset seed and target, and ConfigManager.restore with EnvironmentFactory in test mode. Inspect info.extra_b, the terminal decision and physical leg contacts. No official evaluation was consumed.
+
+---
+
+## Historical baseline code and performance analysis
 
 ## Behavior audit
 

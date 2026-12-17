@@ -1,798 +1,397 @@
-"""Single-file airborne LunarLander DQN training and evaluation."""
-
-from __future__ import annotations
+"""Run with Python 3.12 and gymnasium[box2d], numpy, torch, matplotlib, imageio-ffmpeg."""
 
 import argparse
-import math
-import time
-from dataclasses import dataclass
+import csv
+from contextlib import closing
+from copy import deepcopy
+from datetime import datetime
+from hashlib import sha256
 from itertools import pairwise
-from typing import Any
+from math import hypot
+from pathlib import Path
 
 import gymnasium as gym
+import imageio_ffmpeg
+import matplotlib.pyplot as plt
 import numpy as np
 import torch
-from gymnasium.envs.box2d.lunar_lander import (
-    LEG_AWAY,
-    LEG_DOWN,
-    LEG_H,
-    LEG_W,
-    SCALE,
-    VIEWPORT_H,
-    VIEWPORT_W,
-)
+from gymnasium.envs.box2d import lunar_lander as ll
 from torch import nn
 
+SEED = 42
+EPISODES = 3000
+CENTERS = (-0.30, 0.30)
+HALF_WIDTH = 0.15
+CAPACITY, BATCH = 100_000, 64
+WARMUP, DECAY = 5_000, 100_000
+GAMMA, LR = 0.99, 0.0005
 
-@dataclass(frozen=True)
-class Settings:
-    algorithm: str = "double_dqn"
-    seed: int = 42
-    max_episodes: int = 1500
-    max_minutes: int = 90
-    max_episode_steps: int = 1500
-    epsilon_start: float = 1.0
-    epsilon_end: float = 0.05
-    epsilon_decay_steps: int = 100000
-    learning_rate: float = 0.0005
-    gamma: float = 0.99
-    replay_capacity: int = 100000
-    batch_size: int = 64
-    warmup_steps: int = 5000
-    update_every_steps: int = 4
-    target_copy_every_updates: int = 500
-    max_grad_norm: float = 10.0
-    left_center: float = -0.30
-    right_center: float = 0.30
-    zone_width: float = 0.30
-    max_tilt_degrees: float = 10.0
-    max_abs_velocity: float = 0.10
-    horizontal_exit_limit: float = 1.0
-    success_bonus: float = 200.0
-    wrong_zone_adjustment: float = -100.0
+# DQN network and optimizer
+HIDDEN_LAYERS = (128, 128)
+ACTIVATION = nn.ReLU
+OPTIMIZER = torch.optim.Adam
 
 
-@dataclass(frozen=True)
-class EpisodeCase:
-    episode_id: str
-    target_side: str
-    reset_seed: int
+def seed(name):
+    return int.from_bytes(sha256(f"{SEED}:{name}".encode()).digest()[:4], "big")
 
 
-@dataclass(frozen=True)
-class EpisodeResult:
-    episode_id: str
-    target_side: str
-    reset_seed: int
-    outcome: str
-    target_success: bool
-    safe_landing: bool
-    wrong_zone_landing: bool
-    crash: bool
-    base_return: float
-    reward_adjustment: float
-    total_return: float
-    steps: int
-    final_x: float
-    epsilon: float
+def training_rng(name):
+    return np.random.default_rng(np.random.SeedSequence(seed(name)).spawn(1)[0])
 
 
-class ProjectEnvironment:
-    """LunarLander with two flat target pads and target-aware observations."""
-
-    def __init__(self, settings: Settings, *, target_seed: int):
-        self.settings = settings
-        self.env = gym.make(
-            "LunarLander-v3",
-            continuous=False,
-            render_mode=None,
-            max_episode_steps=settings.max_episode_steps,
-        )
-        self.action_space = self.env.action_space
-        base_space = self.env.observation_space
-        if base_space.shape != (8,) or base_space.dtype != np.dtype(np.float32):
-            self.env.close()
-            raise ValueError("LunarLander must expose eight float32 observations")
-        if (
-            not isinstance(self.action_space, gym.spaces.Discrete)
-            or self.action_space.n != 4
-        ):
-            self.env.close()
-            raise ValueError("LunarLander must expose four discrete actions")
+class TwoPads(gym.Wrapper):
+    def __init__(self, render_mode=None, extra_b=False):
+        super().__init__(gym.make("LunarLander-v3", max_episode_steps=1500 if extra_b else 1000, render_mode=render_mode))
+        box = self.observation_space
+        self.extra_b = extra_b
+        low, high = ([CENTERS[0], 0], [CENTERS[1], 1]) if extra_b else ([CENTERS[0]], [CENTERS[1]])
         self.observation_space = gym.spaces.Box(
-            low=np.concatenate((base_space.low, np.array([-1.0], dtype=np.float32))),
-            high=np.concatenate((base_space.high, np.array([1.0], dtype=np.float32))),
-            dtype=np.float32,
+            np.append(box.low, np.float32(low)), np.append(box.high, np.float32(high)), dtype=np.float32
         )
-        self.target_rng = np.random.default_rng(target_seed)
-        self.target_side: str | None = None
-        self.target_x: float | None = None
-        self._terrain_ready = False
-        self._episode_finished = False
-        self._reward_adjusted = False
+        self.targets = training_rng("targets")
 
-    def reset(
-        self,
-        *,
-        seed: int,
-        target_side: str | None = None,
-    ) -> tuple[np.ndarray, dict[str, Any]]:
-        observation, info = self.env.reset(seed=seed)
-        if not self._terrain_ready:
-            self._make_two_zone_terrain()
-            self._terrain_ready = True
-        if target_side is None:
-            target_side = "left" if self.target_rng.random() < 0.5 else "right"
-        if target_side not in {"left", "right"}:
-            raise ValueError("target_side must be 'left' or 'right'")
-        self.target_side = target_side
-        self.target_x = (
-            self.settings.left_center
-            if target_side == "left"
-            else self.settings.right_center
-        )
-        self._episode_finished = False
-        self._reward_adjusted = False
-        info = dict(info)
-        info["target_side"] = target_side
-        info["target_x"] = self.target_x
-        return self._augment_observation(observation), info
+    def observation(self, state):
+        features = [self.target, self.clear_steps / 5] if self.extra_b else [self.target]
+        return np.append(state, np.float32(features))
 
-    def step(
-        self,
-        action: int,
-    ) -> tuple[np.ndarray, float, bool, bool, dict[str, Any]]:
-        if self.target_side is None or self.target_x is None:
-            raise RuntimeError("reset must be called before step")
-        if self._episode_finished:
-            raise RuntimeError("cannot step an episode after it has finished")
-
-        observation, base_reward, terminated, truncated, info = self.env.step(action)
-        info = dict(info)
-        info["target_side"] = self.target_side
-        decision = self._classify_landing(
-            observation,
-            terminated=terminated,
-            truncated=truncated,
-        )
-        adjustment = 0.0
-        if decision is not None:
-            if self._reward_adjusted:
-                raise RuntimeError("landing reward was already applied")
-            adjustment = decision["reward_adjustment"]
-            self._reward_adjusted = True
-            info.update(decision)
-            info["base_reward"] = float(base_reward)
-            info["reward_adjustment"] = adjustment
-            info["total_reward"] = float(base_reward) + adjustment
-            self._episode_finished = True
-        else:
-            info["base_reward"] = float(base_reward)
-            info["reward_adjustment"] = 0.0
-            info["total_reward"] = float(base_reward)
-
-        return (
-            self._augment_observation(observation),
-            float(base_reward) + adjustment,
-            bool(terminated),
-            bool(truncated),
-            info,
-        )
-
-    def close(self) -> None:
-        self.env.close()
-
-    def _augment_observation(self, observation: np.ndarray) -> np.ndarray:
-        if self.target_x is None:
-            raise RuntimeError("target is not assigned")
-        result = np.empty(9, dtype=np.float32)
-        result[:8] = observation
-        result[8] = np.float32(self.target_x)
-        return result
-
-    def _classify_landing(
-        self,
-        observation: np.ndarray,
-        *,
-        terminated: bool,
-        truncated: bool,
-    ) -> dict[str, Any] | None:
-        base = self.env.unwrapped
-        x = float(observation[0])
-        if bool(base.game_over):
-            return self._failure(crash=True)
-        if terminated and abs(x) >= self.settings.horizontal_exit_limit:
-            return self._failure()
-        if bool(base.lander.awake):
-            if terminated or truncated:
-                return self._failure()
-            return None
-
-        left_contact = bool(base.legs[0].ground_contact)
-        right_contact = bool(base.legs[1].ground_contact)
-        angle_limit = np.float32(np.deg2rad(self.settings.max_tilt_degrees))
-        velocity_limit = np.float32(self.settings.max_abs_velocity)
-        safe = bool(
-            left_contact
-            and right_contact
-            and abs(np.float32(observation[4])) <= angle_limit
-            and abs(np.float32(observation[2])) <= velocity_limit
-            and abs(np.float32(observation[3])) <= velocity_limit
-            and abs(np.float32(observation[5])) <= velocity_limit
-        )
-        assigned_low, assigned_high = self._assigned_bounds()
-        in_assigned_zone = assigned_low <= np.float32(x) <= assigned_high
-        target_success = safe and in_assigned_zone
-        wrong_zone = not in_assigned_zone
-        if target_success:
-            adjustment = self.settings.success_bonus
-        elif wrong_zone:
-            adjustment = self.settings.wrong_zone_adjustment
-        else:
-            adjustment = 0.0
-        outcome = self._physical_outcome(x, safe)
-        return {
-            "outcome": outcome,
-            "target_success": target_success,
-            "safe_landing": safe,
-            "wrong_zone_landing": wrong_zone,
-            "crash": False,
-            "reward_adjustment": adjustment,
-        }
-
-    def _failure(self, *, crash: bool = False) -> dict[str, Any]:
-        return {
-            "outcome": "other_failure",
-            "target_success": False,
-            "safe_landing": False,
-            "wrong_zone_landing": False,
-            "crash": crash,
-            "reward_adjustment": 0.0,
-        }
-
-    def _assigned_bounds(self) -> tuple[np.float32, np.float32]:
-        assert self.target_x is not None
-        half = self.settings.zone_width / 2
-        return (
-            np.float32(self.target_x - half),
-            np.float32(self.target_x + half),
-        )
-
-    def _physical_outcome(self, x: float, safe: bool) -> str:
-        if not safe:
-            return "other_failure"
-        value = np.float32(x)
-        half = self.settings.zone_width / 2
-        if (
-            np.float32(self.settings.left_center - half)
-            <= value
-            <= np.float32(self.settings.left_center + half)
-        ):
-            return "safe_left"
-        if (
-            np.float32(self.settings.right_center - half)
-            <= value
-            <= np.float32(self.settings.right_center + half)
-        ):
-            return "safe_right"
-        return "safe_outside"
-
-    def _make_two_zone_terrain(self) -> None:
-        base = self.env.unwrapped
-        if not base.sky_polys:
-            raise RuntimeError("LunarLander terrain polygons are missing")
-        original = tuple(
-            [(float(poly[0][0]), float(poly[0][1])) for poly in base.sky_polys]
-            + [
-                (
-                    float(base.sky_polys[-1][1][0]),
-                    float(base.sky_polys[-1][1][1]),
-                )
-            ]
-        )
-        world_width = VIEWPORT_W / SCALE
-        flat_height = float(base.helipad_y)
-        clearance = math.hypot(
-            LEG_AWAY + LEG_W,
-            LEG_DOWN + LEG_H,
-        ) / (VIEWPORT_W / 2)
-        flat_left = self.settings.left_center - self.settings.zone_width / 2 - clearance
-        flat_right = (
-            self.settings.right_center + self.settings.zone_width / 2 + clearance
-        )
-        if flat_left <= -1 or flat_right >= 1:
-            raise ValueError("target zones and landing-gear clearance exceed the map")
-        world_left = (flat_left + 1.0) * world_width / 2.0
-        world_right = (flat_right + 1.0) * world_width / 2.0
-        if not original[0][0] < world_left < world_right < original[-1][0]:
-            raise ValueError("flat target terrain does not fit inside the map")
-        vertices = tuple(
-            [point for point in original if point[0] < world_left]
-            + [(world_left, flat_height), (world_right, flat_height)]
-            + [point for point in original if point[0] > world_right]
-        )
-
-        fixtures = tuple(base.moon.fixtures)
-        if not fixtures:
-            raise RuntimeError("LunarLander ground fixtures are missing")
-        for fixture in fixtures[1:]:
+    def flatten_ground(self):
+        """Replace the central Box2D terrain, leaving clearance for both legs."""
+        base = self.unwrapped
+        width, height = ll.VIEWPORT_W / ll.SCALE, ll.VIEWPORT_H / ll.SCALE
+        margin = hypot(ll.LEG_AWAY + ll.LEG_W, ll.LEG_DOWN + ll.LEG_H) / (ll.VIEWPORT_W / 2)
+        left = (1 + CENTERS[0] - HALF_WIDTH - margin) * width / 2
+        right = (1 + CENTERS[1] + HALF_WIDTH + margin) * width / 2
+        old = [poly[0] for poly in base.sky_polys] + [base.sky_polys[-1][1]]
+        points = [p for p in old if p[0] < left]
+        points += [(left, base.helipad_y), (right, base.helipad_y)]
+        points += [p for p in old if p[0] > right]
+        for fixture in list(base.moon.fixtures)[1:]:
             base.moon.DestroyFixture(fixture)
-        for left, right in pairwise(vertices):
-            base.moon.CreateEdgeFixture(
-                vertices=[left, right],
-                density=0,
-                friction=0.1,
+        base.sky_polys = []
+        for a, b in pairwise(points):
+            base.moon.CreateEdgeFixture(vertices=[a, b], density=0, friction=0.1)
+            base.sky_polys.append([a, b, (b[0], height), (a[0], height)])
+        base.helipad_x1, base.helipad_x2 = [(1 + x) * width / 2 for x in CENTERS]
+
+    def reset(self, *, seed=None, options=None):
+        state, info = self.env.reset(seed=seed)
+        self.flatten_ground()
+        self.target = (options or {}).get("target")
+        if self.target is None:
+            self.target = CENTERS[int(self.targets.random() >= 0.5)]
+        if self.extra_b:
+            self.ground_start(state)
+        return self.observation(state), info
+
+    def ground_start(self, state):
+        base = self.unwrapped
+        ship = base.lander
+        foot = min((leg.transform * v).y for leg in base.legs
+                   for fixture in leg.fixtures for v in fixture.shape.vertices)
+        dx = ll.VIEWPORT_W / (2 * ll.SCALE) - ship.position.x
+        dy = base.helipad_y - foot
+        for body in (ship, *base.legs):
+            body.position = (body.position.x + dx, body.position.y + dy)
+            body.linearVelocity, body.angularVelocity, body.awake = (0, 0), 0, True
+        for leg in base.legs:
+            leg.ground_contact = True
+        base.game_over, base.prev_shaping = False, None
+        height = ship.position.y - base.helipad_y
+        self.map_height = ll.VIEWPORT_H / ll.SCALE - base.helipad_y
+        self.start_y = (height - ll.LEG_DOWN / ll.SCALE) / (ll.VIEWPORT_H / ll.SCALE / 2)
+        state[:] = [0, self.start_y, 0, 0, ship.angle, 0, 1, 1]
+        self.spawn = self.peak = height / self.map_height
+        self.clear_steps, self.landing = 0, False
+
+    def launch(self, state, reward, done, timeout, contact):
+        base = self.unwrapped
+        clear = not contact and float(state[1]) - self.start_y >= 0.10
+        self.clear_steps = self.clear_steps + 1 if clear else 0
+        if self.clear_steps == 5 and not timeout:
+            reward += 10
+        elif not base.lander.awake:
+            base.lander.awake, done, reward = True, False, 0.0
+        if not timeout and state[6] and state[7] and max(abs(state[[2, 3, 5]])) <= 0.1:
+            reward -= 1
+        return reward, done
+
+    def ground_step(self, state, reward, done, timeout, had_potential):
+        base = self.unwrapped
+        # Reconcile contact flags with Box2D and Gym's +10 potential per leg.
+        for i, leg in enumerate(base.legs, 6):
+            touching = any(e.other == base.moon and e.contact.touching for e in leg.contacts)
+            correction = 10.0 * (int(touching) - int(state[i]))
+            leg.ground_contact = touching
+            state[i] = float(touching)
+            base.prev_shaping += correction
+            if had_potential and not done:
+                reward += correction
+        if base.game_over or abs(state[0]) >= 1:
+            return reward, done, timeout
+        height = (base.lander.position.y - base.helipad_y) / self.map_height
+        if height >= 1:
+            return -100.0, True, False
+        contact = bool(state[6] or state[7])
+        if self.clear_steps < 5:
+            reward, done = self.launch(state, reward, done, timeout, contact)
+        # Only new peaks earn ascent credit. Touchdown permanently ends this phase.
+        self.landing |= self.clear_steps == 5 and contact
+        if not timeout and not self.landing and abs(state[0]) <= HALF_WIDTH:
+            gain = max(0, min(height, 0.60) - self.peak)
+            reward += 50 * gain / (0.60 - self.spawn)
+            if self.clear_steps == 5 and self.peak < 0.60 <= height:
+                reward += 25
+        self.peak = max(self.peak, height)
+        return reward - int(height > 0.80), done, timeout
+
+    def step(self, action):
+        base = self.unwrapped
+        had_potential = base.prev_shaping is not None
+        state, reward, terminated, truncated, info = self.env.step(action)
+        if self.extra_b:
+            reward, terminated, truncated = self.ground_step(
+                state, reward, terminated, truncated, had_potential
             )
-
-        base.helipad_x1 = (self.settings.left_center + 1.0) * world_width / 2.0
-        base.helipad_x2 = (self.settings.right_center + 1.0) * world_width / 2.0
-        base.helipad_y = flat_height
-        base.sky_polys = [
-            [left, right, (right[0], VIEWPORT_H / SCALE), (left[0], VIEWPORT_H / SCALE)]
-            for left, right in pairwise(vertices)
-        ]
-
-
-class QNetwork(nn.Module):
-    def __init__(self) -> None:
-        super().__init__()
-        self.layers = nn.Sequential(
-            nn.Linear(9, 128),
-            nn.ReLU(),
-            nn.Linear(128, 128),
-            nn.ReLU(),
-            nn.Linear(128, 4),
-        )
-
-    def forward(self, observations: torch.Tensor) -> torch.Tensor:
-        return self.layers(observations)
+        x, _, vx, vy, angle, omega, left, right = state
+        resting = terminated and not base.game_over and abs(x) < 1 and not base.lander.awake
+        resting = resting and (not self.extra_b or self.landing)
+        low, high = self.target - HALF_WIDTH, self.target + HALF_WIDTH
+        inside = bool(np.float32(low) <= x <= np.float32(high))
+        success = bool(resting and inside and left and right
+                       and abs(angle) <= np.float32(np.deg2rad(10))
+                       and max(abs(vx), abs(vy), abs(omega)) <= np.float32(0.1))
+        if success:
+            reward += 200
+        elif resting and not inside:
+            reward -= 100
+        info["success"] = success
+        return self.observation(state), float(reward), terminated, truncated, info
 
 
-class ReplayBuffer:
-    def __init__(self, settings: Settings, *, seed: int):
-        self.capacity = settings.replay_capacity
-        self.rng = np.random.default_rng(seed)
-        self.observations = np.empty((self.capacity, 9), dtype=np.float32)
-        self.actions = np.empty(self.capacity, dtype=np.int64)
-        self.rewards = np.empty(self.capacity, dtype=np.float32)
-        self.next_observations = np.empty((self.capacity, 9), dtype=np.float32)
-        self.terminated = np.empty(self.capacity, dtype=np.bool_)
-        self.truncated = np.empty(self.capacity, dtype=np.bool_)
-        self.size = 0
-        self.position = 0
+class SuccessfulFlights:
+    """Replay actual actions, including exploratory moves, only after success."""
 
-    def __len__(self) -> int:
-        return self.size
+    def __init__(self, extra_b=False):
+        self.extra_b = extra_b
+        self.folder = Path("results") / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        self.folder.mkdir(parents=True)
+        self.log = self.folder / "successes.csv"
+        self.rows = []
+        self.fields = ("phase", "episode", "reward", "target", "video")
+        self.log.write_text(",".join(self.fields) + "\n", encoding="utf-8")
+        print(f"Success log: {self.log.resolve()}")
 
-    def add(
-        self,
-        observation: np.ndarray,
-        action: int,
-        reward: float,
-        next_observation: np.ndarray,
-        terminated: bool,
-        truncated: bool,
-    ) -> None:
-        index = self.position
-        self.observations[index] = observation
-        self.actions[index] = action
-        self.rewards[index] = reward
-        self.next_observations[index] = next_observation
-        self.terminated[index] = terminated
-        self.truncated[index] = truncated
-        self.position = (index + 1) % self.capacity
-        self.size = min(self.size + 1, self.capacity)
-
-    def sample(self, batch_size: int) -> tuple[np.ndarray, ...]:
-        if batch_size > self.size:
-            raise ValueError("not enough replay transitions to sample a batch")
-        indices = self.rng.choice(self.size, size=batch_size, replace=False)
-        return (
-            self.observations[indices],
-            self.actions[indices],
-            self.rewards[indices],
-            self.next_observations[indices],
-            self.terminated[indices],
-            self.truncated[indices],
-        )
-
-
-class DQNAgent:
-    def __init__(
-        self,
-        settings: Settings,
-        *,
-        device: str,
-        seed: int,
-        action_seed: int,
-    ):
-        self.settings = settings
-        if device == "auto":
-            if torch.cuda.is_available():
-                device = "cuda"
-            elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
-                device = "mps"
-            else:
-                device = "cpu"
-        if device == "cuda" and not torch.cuda.is_available():
-            raise ValueError("CUDA was requested but is not available")
-        if device == "mps" and not (
-            hasattr(torch.backends, "mps") and torch.backends.mps.is_available()
-        ):
-            raise ValueError("MPS was requested but is not available")
-        self.device = torch.device(device)
-        torch.manual_seed(seed)
-        if self.device.type == "cuda":
-            torch.cuda.manual_seed_all(seed)
-        self.online = QNetwork().to(self.device)
-        self.target = QNetwork().to(self.device)
-        self.target.load_state_dict(self.online.state_dict())
-        self.target.requires_grad_(False)
-        self.optimizer = torch.optim.Adam(
-            self.online.parameters(),
-            lr=settings.learning_rate,
-        )
-        self.loss_function = nn.SmoothL1Loss()
-        self.action_rng = np.random.default_rng(action_seed)
-        self.update_count = 0
-
-    def epsilon(self, training_steps: int) -> float:
-        elapsed = max(0, training_steps - self.settings.warmup_steps)
-        fraction = min(elapsed / self.settings.epsilon_decay_steps, 1.0)
-        return self.settings.epsilon_start + fraction * (
-            self.settings.epsilon_end - self.settings.epsilon_start
-        )
-
-    def select_action(self, observation: np.ndarray, epsilon: float) -> int:
-        if observation.shape != (9,) or not np.isfinite(observation).all():
-            raise ValueError("policy observation must contain nine finite values")
-        if self.action_rng.random() < epsilon:
-            return int(self.action_rng.integers(0, 4))
-        tensor = torch.as_tensor(
-            observation,
-            dtype=torch.float32,
-            device=self.device,
-        ).unsqueeze(0)
-        with torch.no_grad():
-            return int(self.online(tensor).argmax(dim=1).item())
-
-    def update(self, batch: tuple[np.ndarray, ...]) -> float:
-        observations, actions, rewards, next_observations, terminated, _truncated = (
-            batch
-        )
-        observations_t = torch.as_tensor(
-            observations,
-            dtype=torch.float32,
-            device=self.device,
-        )
-        actions_t = torch.as_tensor(actions, dtype=torch.int64, device=self.device)
-        rewards_t = torch.as_tensor(rewards, dtype=torch.float32, device=self.device)
-        next_observations_t = torch.as_tensor(
-            next_observations,
-            dtype=torch.float32,
-            device=self.device,
-        )
-        terminated_t = torch.as_tensor(
-            terminated,
-            dtype=torch.float32,
-            device=self.device,
-        )
-        with torch.no_grad():
-            if self.settings.algorithm == "double_dqn":
-                next_actions = self.online(next_observations_t).argmax(dim=1)
-                next_values = (
-                    self.target(next_observations_t)
-                    .gather(
-                        1,
-                        next_actions.unsqueeze(1),
-                    )
-                    .squeeze(1)
-                )
-            else:
-                next_values = self.target(next_observations_t).max(dim=1).values
-            targets = rewards_t + self.settings.gamma * next_values * (
-                1.0 - terminated_t
+    def save(self, phase, episode, reward, pad, reset_seed, actions):
+        side = "Left" if pad == CENTERS[0] else "Right"
+        path = self.folder / f"{phase}_{episode:04d}_{side}.mp4"
+        with TwoPads(render_mode="rgb_array", extra_b=self.extra_b) as replay:
+            replay.reset(seed=reset_seed, options={"target": pad})
+            fps = replay.metadata["render_fps"]
+            writer = imageio_ffmpeg.write_frames(
+                str(path), (ll.VIEWPORT_W, ll.VIEWPORT_H), fps=fps, codec="libx264",
+                macro_block_size=1, quality=7,
             )
+            with closing(writer):
+                writer.send(None)
+                writer.send(self.frame(replay, pad))
+                total = 0.0
+                for step, action in enumerate(actions, 1):
+                    _, r, done, timeout, info = replay.step(action)
+                    total += r
+                    frame = self.frame(replay, pad)
+                    writer.send(frame)
+                    if done or timeout:
+                        break
+                for _ in range(fps):
+                    writer.send(frame)
+        if not (step == len(actions) and info["success"] and abs(total - reward) < 1e-5):
+            path.unlink(missing_ok=True)
+            raise RuntimeError(f"Replay mismatch for {phase} episode {episode}")
+        row = {"phase": phase, "episode": episode, "reward": reward, "target": side, "video": path.name}
+        self.rows.append(row)
+        with self.log.open("a", newline="", encoding="utf-8") as stream:
+            csv.DictWriter(stream, self.fields).writerow(row)
+        print(f"Saved {path}", flush=True)
 
-        selected_q = (
-            self.online(observations_t)
-            .gather(
-                1,
-                actions_t.unsqueeze(1),
-            )
-            .squeeze(1)
-        )
-        loss = self.loss_function(selected_q, targets)
-        if not torch.isfinite(loss):
-            raise FloatingPointError("DQN loss is non-finite")
-        self.optimizer.zero_grad(set_to_none=True)
-        loss.backward()
-        gradients = [
-            parameter.grad
-            for parameter in self.online.parameters()
-            if parameter.grad is not None
-        ]
-        if not gradients or not all(torch.isfinite(grad).all() for grad in gradients):
-            self.optimizer.zero_grad(set_to_none=True)
-            raise FloatingPointError("DQN gradients are non-finite")
-        gradient_norm = torch.nn.utils.clip_grad_norm_(
-            self.online.parameters(),
-            self.settings.max_grad_norm,
-        )
-        if not torch.isfinite(gradient_norm):
-            self.optimizer.zero_grad(set_to_none=True)
-            raise FloatingPointError("DQN gradient norm is non-finite")
-        self.optimizer.step()
-        self.update_count += 1
-        if self.update_count % self.settings.target_copy_every_updates == 0:
-            self.target.load_state_dict(self.online.state_dict())
-        return float(loss.detach().item())
+    @staticmethod
+    def frame(env, pad):
+        frame = env.render()
+        x = round((1 + pad) * ll.VIEWPORT_W / 2)
+        y = ll.VIEWPORT_H - round(env.unwrapped.helipad_y * ll.SCALE)
+        half = round(HALF_WIDTH * ll.VIEWPORT_W / 2)
+        frame[y:y + 5, x - half:x + half] = (0, 150, 255)
+        return np.ascontiguousarray(frame)
 
+    def summary(self):
+        if not self.rows:
+            print("No successful landing. No best episode or video.")
+            return
+        ranked = sorted(self.rows, key=lambda r: r["reward"], reverse=True)
+        selected = []
+        for side in ("Left", "Right"):
+            selected.extend([r for r in ranked if r["target"] == side][:2])
+        selected.extend([r for r in ranked if r not in selected][:1])
 
-class TrainingState:
-    def __init__(
-        self,
-        settings: Settings,
-        agent: DQNAgent,
-        replay: ReplayBuffer,
-    ):
-        self.settings = settings
-        self.agent = agent
-        self.replay = replay
-        self.steps = 0
+        folder = self.folder / "best-result-video"
+        folder.mkdir(exist_ok=True)
+        for row in selected:
+            path = self.folder / row["video"]
+            saved = path.rename(folder / path.name)
+            row["video"] = saved.relative_to(self.folder).as_posix()
 
-    def observe(
-        self,
-        observation: np.ndarray,
-        action: int,
-        reward: float,
-        next_observation: np.ndarray,
-        terminated: bool,
-        truncated: bool,
-    ) -> None:
-        self.replay.add(
-            observation,
-            action,
-            reward,
-            next_observation,
-            terminated,
-            truncated,
-        )
-        self.steps += 1
-        if (
-            self.steps >= self.settings.warmup_steps
-            and self.steps % self.settings.update_every_steps == 0
-            and len(self.replay) >= self.settings.batch_size
-        ):
-            self.agent.update(self.replay.sample(self.settings.batch_size))
+        # Only remove clips created by this run, never paths read from disk.
+        temp = self.log.with_suffix(".tmp")
+        with temp.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(stream, self.fields)
+            writer.writeheader()
+            for row in self.rows:
+                if row not in selected and row["video"]:
+                    (self.folder / row["video"]).unlink(missing_ok=True)
+                    row["video"] = ""
+                writer.writerow(row)
+        temp.replace(self.log)
+
+        left = sum(r["target"] == "Left" for r in selected)
+        print(f"Selected {len(selected)}/5: Left {left}, Right {len(selected) - left}")
+        print(f"Folder: {folder.resolve()}")
+        if len(selected) < 5:
+            print("Incomplete set: need five successes with at least two per side.")
+        best = ranked[0]
+        print(f"Best successful episode: {best['phase']} #{best['episode']} | "
+              f"{best['target']} | Reward {best['reward']:.2f}")
+        print(f"Video: {(self.folder / best['video']).resolve()}")
 
 
-def make_evaluation_schedule(
-    seed_sequence: np.random.SeedSequence,
-) -> tuple[EpisodeCase, ...]:
-    episodes = 20
-    rng = np.random.default_rng(seed_sequence)
-    sides = np.array(["left"] * (episodes // 2) + ["right"] * (episodes // 2))
-    rng.shuffle(sides)
-    seeds = rng.integers(0, 2**32, size=episodes, dtype=np.uint32)
-    return tuple(
-        EpisodeCase(
-            episode_id=f"evaluation-{index + 1:03d}",
-            target_side=str(side),
-            reset_seed=int(seeds[index]),
-        )
-        for index, side in enumerate(sides)
-    )
+def evaluation_schedule():
+    rng = np.random.default_rng(seed("evaluation"))
+    pads = [CENTERS[0]] * 10 + [CENTERS[1]] * 10
+    rng.shuffle(pads)
+    return [(int(rng.integers(2**32, dtype=np.uint32)), pad) for pad in pads]
 
 
-def play_episode(
-    environment: ProjectEnvironment,
-    agent: DQNAgent,
-    *,
-    episode_id: str,
-    reset_seed: int,
-    target_side: str | None = None,
-    training: TrainingState | None = None,
-) -> tuple[EpisodeResult, float]:
-    observation, _ = environment.reset(
-        seed=reset_seed,
-        target_side=target_side,
-    )
-    total_return = base_return = reward_adjustment = 0.0
-    epsilon_total = 0.0
-    steps = 0
-    final_info: dict[str, Any] = {}
-    while True:
-        epsilon = 0.0 if training is None else agent.epsilon(training.steps)
-        action = agent.select_action(observation, epsilon)
-        next_observation, reward, terminated, truncated, info = environment.step(action)
-        if training is not None:
-            training.observe(
-                observation,
-                action,
-                reward,
-                next_observation,
-                terminated,
-                truncated,
-            )
-        total_return += reward
-        base_return += info["base_reward"]
-        reward_adjustment += info["reward_adjustment"]
-        epsilon_total += epsilon
-        steps += 1
-        observation = next_observation
-        final_info = info
-        if terminated or truncated:
-            break
-    if "outcome" not in final_info:
-        raise RuntimeError("episode ended without a landing/failure classification")
-    return (
-        EpisodeResult(
-            episode_id=episode_id,
-            target_side=str(final_info["target_side"]),
-            reset_seed=reset_seed,
-            outcome=str(final_info["outcome"]),
-            target_success=bool(final_info["target_success"]),
-            safe_landing=bool(final_info["safe_landing"]),
-            wrong_zone_landing=bool(final_info["wrong_zone_landing"]),
-            crash=bool(final_info["crash"]),
-            base_return=base_return,
-            reward_adjustment=reward_adjustment,
-            total_return=total_return,
-            steps=steps,
-            final_x=float(observation[0]),
-            epsilon=epsilon_total / steps,
-        ),
-        epsilon_total / steps,
-    )
+@torch.no_grad()
+def choose_action(model, state, rng=None, epsilon=0.0):
+    if epsilon > 0 and rng.random() < epsilon:
+        return int(rng.integers(4))
+    return model(torch.from_numpy(state).unsqueeze(0)).argmax(1).item()
 
 
-def run_evaluation(
-    settings: Settings,
-    agent: DQNAgent,
-    cases: tuple[EpisodeCase, ...],
-) -> list[EpisodeResult]:
-    environment = ProjectEnvironment(settings, target_seed=settings.seed + 20)
-    results: list[EpisodeResult] = []
-    try:
-        for index, case in enumerate(cases, start=1):
-            result, _ = play_episode(
-                environment,
-                agent,
-                episode_id=case.episode_id,
-                reset_seed=case.reset_seed,
-                target_side=case.target_side,
-            )
-            results.append(result)
-            print(
-                f"[Evaluate {index}/{len(cases)}] "
-                f"{result.target_side} {result.outcome} "
-                f"return={result.total_return:.1f} steps={result.steps}"
-            )
-    finally:
-        environment.close()
-    successes = sum(result.target_success for result in results)
-    safe = sum(result.safe_landing for result in results)
-    wrong = sum(result.wrong_zone_landing for result in results)
-    crashes = sum(result.crash for result in results)
-    returns = np.asarray([result.total_return for result in results], dtype=np.float64)
-    steps = np.asarray([result.steps for result in results], dtype=np.float64)
-    print(
-        f"Evaluation: target={successes}/{len(results)} "
-        f"({100 * successes / len(results):.1f}%), "
-        f"safe={100 * safe / len(results):.1f}%, "
-        f"wrong-zone={100 * wrong / len(results):.1f}%, "
-        f"crash={100 * crashes / len(results):.1f}%, "
-        f"return={returns.mean():.2f}±{returns.std():.2f}, "
-        f"steps={steps.mean():.1f}"
-    )
-    for side in ("left", "right"):
-        side_results = [result for result in results if result.target_side == side]
-        side_successes = sum(result.target_success for result in side_results)
-        print(f"  {side}: target={side_successes}/{len(side_results)}")
-    return results
+def evaluate(env, model, flights):
+    hits = {pad: 0 for pad in CENTERS}
+    returns = []
+    for i, (reset_seed, pad) in enumerate(evaluation_schedule(), 1):
+        state, _ = env.reset(seed=reset_seed, options={"target": pad})
+        total, history = 0.0, bytearray()
+        done = timeout = False
+        while not (done or timeout):
+            action = choose_action(model, state)
+            history.append(action)
+            state, reward, done, timeout, info = env.step(action)
+            total += reward
+        if info["success"]:
+            flights.save("evaluation", i, total, pad, reset_seed, history)
+            hits[pad] += 1
+        returns.append(total)
+        print(f"{i:2d}  target={pad:+.2f}  x={state[0]:+.3f}  reward={total:7.2f}"
+              f"  success={info['success']}")
+    successes, mean = sum(hits.values()), np.mean(returns)
+    print(f"Success: {successes}/20 ({successes / 20:.0%})")
+    print(f"Left: {hits[CENTERS[0]]}/10   Right: {hits[CENTERS[1]]}/10   Mean reward: {mean:.2f}")
+    return successes, mean
 
 
-class TrainingRun:
-    def __init__(self, settings: Settings, device: str):
-        self.settings = settings
-        seed_streams = np.random.SeedSequence(settings.seed).spawn(6)
-        self.reset_rng = np.random.default_rng(seed_streams[0])
-        target_seed = int(seed_streams[1].generate_state(1)[0])
-        replay_seed = int(seed_streams[2].generate_state(1)[0])
-        torch_seed = int(seed_streams[3].generate_state(1)[0])
-        self.evaluation_cases = make_evaluation_schedule(seed_streams[5])
-        self.agent = DQNAgent(
-            settings,
-            device=device,
-            seed=torch_seed,
-            action_seed=int(seed_streams[4].generate_state(1)[0]),
-        )
-        self.replay = ReplayBuffer(settings, seed=replay_seed)
-        self.training_state = TrainingState(settings, self.agent, self.replay)
-        self.training_environment = ProjectEnvironment(
-            settings,
-            target_seed=target_seed,
-        )
-        self.completed_episodes = 0
+def train(env, flights):
+    torch.manual_seed(seed("model"))
+    layers = []
+    inputs = env.observation_space.shape[0]
+    for width in HIDDEN_LAYERS:
+        layers.extend([nn.Linear(inputs, width), ACTIVATION()])
+        inputs = width
+    online = nn.Sequential(*layers, nn.Linear(inputs, env.action_space.n))
+    target = deepcopy(online).eval()
+    optimizer = OPTIMIZER(online.parameters(), lr=LR)
+    explore = np.random.default_rng(seed("exploration"))
+    replay = np.random.default_rng(seed("replay"))
+    resets = training_rng("training_resets")
+    # Circular replay storage. A time limit still allows bootstrapping.
+    states, next_states = np.empty((2, CAPACITY, *env.observation_space.shape), np.float32)
+    actions = np.empty(CAPACITY, np.int64)
+    rewards = np.empty(CAPACITY, np.float32)
+    terminals = np.empty(CAPACITY, bool)
+    steps = updates = 0
+    returns, successes = [], []
 
-    def run(self) -> list[EpisodeResult]:
-        started = time.monotonic()
-        try:
-            self._run_training_loop(started)
-        finally:
-            self.training_environment.close()
+    for episode in range(1, EPISODES + 1):
+        reset_seed = int(resets.integers(2**32, dtype=np.uint32))
+        state, _ = env.reset(seed=reset_seed)
+        total, history = 0.0, bytearray()
+        done = timeout = False
+        while not (done or timeout):
+            epsilon = 1.0 - 0.95 * np.clip((steps - WARMUP) / DECAY, 0, 1)
+            action = choose_action(online, state, explore, epsilon)
+            history.append(action)
+            nxt, reward, done, timeout, info = env.step(action)
+            k = steps % CAPACITY
+            states[k], actions[k], rewards[k] = state, action, reward
+            next_states[k], terminals[k] = nxt, done
+            total += reward
+            state = nxt
+            steps += 1
 
-        if self.completed_episodes == 0:
-            raise TimeoutError("training time limit expired before the first episode")
-        self.agent.online.eval()
-        return run_evaluation(self.settings, self.agent, self.evaluation_cases)
+            if steps >= WARMUP and steps % 4 == 0:
+                ix = replay.choice(min(steps, CAPACITY), BATCH, replace=False)
+                q = online(torch.from_numpy(states[ix]))
+                chosen = q.gather(1, torch.from_numpy(actions[ix, None])).squeeze(1)
+                with torch.no_grad():
+                    future = target(torch.from_numpy(next_states[ix])).max(1).values
+                    y = torch.from_numpy(rewards[ix]) + GAMMA * future * torch.from_numpy(~terminals[ix])
+                loss = nn.functional.smooth_l1_loss(chosen, y)
+                optimizer.zero_grad()
+                loss.backward()
+                nn.utils.clip_grad_norm_(online.parameters(), 10.0)
+                optimizer.step()
+                updates += 1
+                if updates % 500 == 0:
+                    target.load_state_dict(online.state_dict())
 
-    def _run_training_loop(self, started: float) -> None:
-        for episode in range(1, self.settings.max_episodes + 1):
-            if time.monotonic() - started >= self.settings.max_minutes * 60:
-                print("Training stopped at the wall-clock time limit.")
-                break
-            self._train_episode(episode)
-
-    def _train_episode(self, episode: int) -> None:
-        reset_seed = int(self.reset_rng.integers(0, 2**32, dtype=np.uint32))
-        result, mean_epsilon = play_episode(
-            self.training_environment,
-            self.agent,
-            episode_id=f"train-{episode:06d}",
-            reset_seed=reset_seed,
-            training=self.training_state,
-        )
-        self.completed_episodes = episode
+        returns.append(total)
+        successes.append(info["success"])
+        if info["success"]:
+            flights.save("train", episode, total, env.target, reset_seed, history)
         print(
-            f"[Train {episode}/{self.settings.max_episodes}] "
-            f"{result.target_side} {result.outcome} "
-            f"return={result.total_return:.1f} "
-            f"epsilon={mean_epsilon:.3f} steps={result.steps}"
+            f"Episode {episode}/{EPISODES}  reward={total:.2f}"
+            f"  reward(100)={np.mean(returns[-100:]):.2f}"
+            f"  success(100)={np.mean(successes[-100:]):.1%}",
+            flush=True,
         )
+    return online.eval(), returns
 
 
-def train(settings: Settings, device: str = "auto") -> list[EpisodeResult]:
-    return TrainingRun(settings, device).run()
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="Standalone core DQN/Double DQN LunarLander experiment."
-    )
-    parser.add_argument(
-        "--algorithm", choices=("dqn", "double_dqn"), default="double_dqn"
-    )
-    parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--episodes", type=int, default=1500)
-    parser.add_argument("--max-minutes", type=int, default=90)
-    parser.add_argument("--max-episode-steps", type=int, default=1500)
-    parser.add_argument("--batch-size", type=int, default=64)
-    parser.add_argument("--warmup-steps", type=int, default=5000)
-    parser.add_argument("--replay-capacity", type=int, default=100000)
-    parser.add_argument("--update-every-steps", type=int, default=4)
-    parser.add_argument(
-        "--device", choices=("auto", "cpu", "cuda", "mps"), default="auto"
-    )
-    args = parser.parse_args(argv)
-    settings = Settings(
-        algorithm=args.algorithm,
-        seed=args.seed,
-        max_episodes=args.episodes,
-        max_minutes=args.max_minutes,
-        max_episode_steps=args.max_episode_steps,
-        batch_size=args.batch_size,
-        warmup_steps=args.warmup_steps,
-        replay_capacity=args.replay_capacity,
-        update_every_steps=args.update_every_steps,
-    )
-    try:
-        train(settings, args.device)
-    except (ValueError, TimeoutError) as error:
-        parser.error(str(error))
-    return 0
+def plot_and_save(returns, folder, extra_b=False):
+    episodes = np.arange(1, len(returns) + 1)
+    window = min(100, len(returns))
+    average = np.convolve(returns, np.ones(window) / window, mode="valid")
+    fig, ax = plt.subplots(figsize=(11, 4), layout="constrained")
+    ax.plot(episodes, returns, lw=0.6, label="Episode return")
+    ax.plot(episodes[window - 1 :], average, label=f"{window}-episode mean")
+    ax.set(xlabel="Training episode", ylabel="Total reward")
+    ax.grid(alpha=0.2)
+    ax.legend()
+    mode = "Extra B" if extra_b else "Baseline A"
+    fig.suptitle(f"{mode}: two-zone LunarLander DQN")
+    fig.savefig(folder / "convergence.png", dpi=200)
+    plt.show()
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--extra_b", action="store_true", help="Take off from the ground before landing")
+    extra_b = parser.parse_args().extra_b
+    flights = SuccessfulFlights(extra_b)
+    with TwoPads(extra_b=extra_b) as env:
+        model, returns = train(env, flights)
+        print(f"Evaluating episode {EPISODES} on 20 held-out flights")
+        evaluate(env, model, flights)
+    flights.summary()
+    plot_and_save(returns, flights.folder, extra_b)

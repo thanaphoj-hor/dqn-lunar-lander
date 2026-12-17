@@ -70,13 +70,21 @@ With precision disabled, crashes, exits, airborne timeouts and unsafe landings i
 | `pre_takeoff_sleep_reward` | 0.0 | Finite number. | Replace Gymnasium's positive sleep reward while the vehicle is still on the ground, preventing a prelaunch sleep from appearing successful. |
 | `takeoff_bonus` | 10.0 | Non-negative finite number. | Reward added once when the configured takeoff criteria are first confirmed. |
 | `stationary_penalty_per_step` | -1.0 | Non-positive finite number. | Reward adjustment applied each step while both legs touch the ground, absolute vx, vy, and angular velocity are each at or below `environment.max_abs_velocity`, and takeoff is not confirmed. |
-| `center_height_ratio` | 0.75 | `0 < value <= 1`. | Fraction of the vertical distance from the flat ground to the map top that the lander must reach while inside the center area. |
-| `center_height_bonus` | 50.0 | Non-negative finite number. | Additional one-time reward for reaching `center_height_ratio` while near the map center (`abs(x) <= zone_width / 2`). |
-| `height_progress_reward_scale` | 200.0 | Non-negative finite number. | Reward per unit of normalized height on each new episode-high altitude while inside the center area (`abs(x) <= zone_width / 2`). Repeated climbs below the previous maximum do not earn it again. |
-| `max_altitude_ratio` | 0.8 | `0 < value <= 1`. | Height ratio above which Extra B applies the high-altitude penalty. |
-| `high_altitude_penalty_per_step` | -1.0 | Non-positive finite number. | Reward adjustment applied every step while airborne above `max_altitude_ratio`. |
+| `reward_version` | phase_c_v1 | `legacy` or `phase_c_v1` | Select the ground-start policy. Historical snapshots without this key use legacy behavior. |
+| `center_height_ratio` | 0.60 | Above spawn and below the soft limit in phase mode. | Measure elevation as a fraction of the distance from flat ground to map top. This optional milestone ends ascent credit. |
+| `center_height_bonus` | 25.0 | Non-negative finite number. | Pay once if the first crossing occurs after confirmed launch, before touchdown and within `abs(x) <= zone_width / 2`. |
+| `ascent_budget` | 50.0 | Non-negative finite number. | Phase mode pays for new peaks inside the center corridor. Peaks reached outside still advance progress. Repeated climbs cannot recover missed credit. |
+| `height_progress_reward_scale` | 200.0 (legacy fallback) | Non-negative finite number. | Legacy mode only. Multiply new observation y increments by this scale. |
+| `max_altitude_ratio` | 0.80 | Above the milestone and below the hard limit in phase mode. | Soft limit. Equality incurs no penalty. |
+| `high_altitude_penalty_per_step` | -1.0 | Non-positive finite number. | Charge per step strictly above the soft limit, independent of leg flags in phase mode. |
+| `hard_altitude_ratio` | 1.00 | Above the soft limit and at most 1. | Phase mode ends the episode with `altitude_limit` at or above this ratio. Crash and horizontal exit take priority. |
+| `ceiling_reward` | -100.0 | Negative finite number. | Net reward for the ceiling step. No additional bonuses or penalties apply on that step. |
 
-Extra B places the lander on the ground at reset, tracks takeoff, and suppresses Gymnasium's sleep termination before the configured takeoff condition is met. It gives a one-time takeoff bonus, reward for each new episode-high altitude, a one-time center-height bonus, and per-step penalties for standing still on the ground or flying above the configured height limit. These adjustments are included in `shaping_correction` and exposed separately as `extra_b_adjustment`, preserving `total_reward = base_reward + shaping_correction + landing_adjustment`. Crash, timeout, and horizontal-exit handling remain active. `--extra_b` enables Extra B and sets `environment.start_mode: ground` in the run snapshot; evaluation and playback read that snapshot.
+Run `uv run poe train --extra_b --precision` for a fresh ground-start experiment with precision scoring. Evaluation and playback use the saved snapshot. Keep each reward version in a separate run.
+
+Takeoff requires both legs clear and the configured rise for consecutive steps. Approach begins on confirmation. Landing starts at first leg contact after launch and persists through bounces. Precision uses that first contact and the final resting position. The center milestone is optional for a successful landing.
+
+Phase runs write per-episode components to `logs/extra_b.csv` and TensorBoard group `ExtraB`. The ceiling correction reconciles the base reward with the fixed terminal reward. Components are already included in `shaping_return`. Evaluation lists the termination reason in `results.csv`.
 
 ## dqn.yaml
 

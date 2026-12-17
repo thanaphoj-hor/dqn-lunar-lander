@@ -124,6 +124,22 @@ class TrainingLogs:
             },
         )
 
+    def flight(self, step: int, record: EpisodeRecord, flight: dict, totals: dict) -> None:
+        metrics = {
+            "peak_ratio": flight["peak_ratio"],
+            "takeoff_confirmed": int(flight["airborne"]),
+            "altitude_limit": int(flight["altitude_limit"]),
+            **totals,
+        }
+        self._append_csv("extra_b.csv", {
+            "episode": step,
+            "phase": flight["phase"],
+            "reason": record.decision.reason,
+            "steps": record.steps,
+            **metrics,
+        })
+        self._scalars("ExtraB", step, metrics)
+
     def diagnostics(
         self, step: int, reset_seed: int, metrics: dict | None, warnings: list[dict]
     ) -> None:
